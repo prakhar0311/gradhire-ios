@@ -39,15 +39,8 @@ struct TrackerView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(AppTheme.base, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbarBackground(AppTheme.background, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text("TRACKER")
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(1.5)
-                    .foregroundColor(.white.opacity(0.35))
-            }
             ToolbarItem(placement: .navigationBarTrailing) {
                 AccountButton()
             }
@@ -127,14 +120,14 @@ struct TrackerView: View {
                     } label: {
                         Label(next.title, systemImage: next.icon)
                     }
-                    .tint(next.color.opacity(0.85))
+                    .tint(next.solidColor)
                 }
                 Button {
                     statusChoice = item
                 } label: {
                     Label("Status", systemImage: "ellipsis.circle")
                 }
-                .tint(AppTheme.purple)
+                .tint(AppTheme.solidAccent)
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: item.status == .saved) {
                 Button(role: item.status == .saved ? .destructive : nil) {
@@ -142,7 +135,7 @@ struct TrackerView: View {
                 } label: {
                     Label("Remove", systemImage: "trash")
                 }
-                .tint(AppTheme.coral)
+                .tint(AppTheme.solidDanger)
             }
             .contextMenu {
                 ForEach(ApplicationStatus.allCases, id: \.self) { status in
@@ -181,16 +174,16 @@ struct TrackerView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text("Applications")
-                .font(.system(size: 32, weight: .black, design: .rounded))
-                .foregroundColor(.white)
+                .font(.largeTitle.bold())
+                .foregroundColor(AppTheme.textPrimary)
 
             Text(
                 tracker.isSignedIn
                 ? "Every job you've saved or applied to, in one place"
                 : "Keep track of every job you apply to"
             )
-            .font(.system(size: 13))
-            .foregroundColor(.white.opacity(0.38))
+            .font(.subheadline)
+            .foregroundColor(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
@@ -211,9 +204,13 @@ struct TrackerView: View {
 
     private func chip(title: String, count: Int, filter: TrackerFilter?) -> some View {
         let isSelected = router.trackerFilter == filter
-        let tint = switch filter {
+        let tint: Color = switch filter {
         case .status(let status): status.color
-        case .bookmarked, nil: AppTheme.lavender
+        case .bookmarked, nil: AppTheme.accent
+        }
+        let softTint: Color = switch filter {
+        case .status(let status): status.softColor
+        case .bookmarked, nil: AppTheme.accentSoft
         }
 
         return Button {
@@ -224,23 +221,17 @@ struct TrackerView: View {
         } label: {
             HStack(spacing: 6) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                 Text("\(count)")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .background(Color.white.opacity(isSelected ? 0.2 : 0.08))
-                    .clipShape(Capsule())
+                    .font(.caption.weight(.bold))
+                    .monospacedDigit()
                     .contentTransition(.numericText())
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .foregroundColor(isSelected ? .white : .white.opacity(0.55))
-            .background(isSelected ? tint.opacity(0.3) : Color.white.opacity(0.05))
-            .overlay(
-                Capsule().stroke(isSelected ? tint.opacity(0.6) : Color.white.opacity(0.09), lineWidth: 0.5)
-            )
-            .clipShape(Capsule())
+            .foregroundColor(isSelected ? tint : AppTheme.textSecondary)
+            .background(isSelected ? softTint : AppTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(isSelected ? .clear : AppTheme.border, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(title), \(count)")
@@ -283,16 +274,17 @@ struct TrackerView: View {
     private var filteredEmptyState: some View {
         VStack(spacing: 8) {
             Image(systemName: router.trackerFilter?.icon ?? "tray")
-                .font(.system(size: 22))
-                .foregroundColor(.white.opacity(0.25))
+                .font(.title2)
+                .foregroundColor(AppTheme.textTertiary)
+                .accessibilityHidden(true)
             Text("Nothing in \(router.trackerFilter?.title ?? "this list") yet")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.white.opacity(0.5))
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(AppTheme.textSecondary)
             Button("Show all") {
                 withAnimation { router.trackerFilter = nil }
             }
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundColor(AppTheme.lavender)
+            .font(.subheadline.weight(.semibold))
+            .foregroundColor(AppTheme.accent)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
@@ -300,59 +292,36 @@ struct TrackerView: View {
 
     private var guestCard: some View {
         VStack(spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [AppTheme.purple, AppTheme.teal],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 60, height: 60)
-                Image(systemName: "checklist")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundColor(.white)
-            }
+            Image(systemName: "checklist")
+                .font(.title2.weight(.semibold))
+                .foregroundColor(AppTheme.accent)
+                .frame(width: 60, height: 60)
+                .background(AppTheme.accentSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .accessibilityHidden(true)
 
             Text("Sign in to track your applications")
-                .font(.system(size: 18, weight: .bold, design: .rounded))
-                .foregroundColor(.white)
+                .font(.title3.bold())
+                .foregroundColor(AppTheme.textPrimary)
                 .multilineTextAlignment(.center)
 
             Text("Save jobs, mark them as applied, and follow each one through to an offer, on any device.")
-            .font(.system(size: 13))
-            .foregroundColor(.white.opacity(0.45))
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
+                .font(.subheadline)
+                .foregroundColor(AppTheme.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
 
-            Button {
+            Button("Sign In") {
                 session.requireAccount(.tracker)
-            } label: {
-                Text("Sign In")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(
-                        LinearGradient(
-                            colors: [AppTheme.purple, AppTheme.teal],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .foregroundColor(.white)
-                    .cornerRadius(14)
             }
+            .buttonStyle(PrimaryButtonStyle())
             .padding(.top, 4)
 
             Button("Browse jobs") { router.show(.jobs) }
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(.white.opacity(0.5))
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(AppTheme.accent)
+                .frame(minHeight: 44)
         }
-        .padding(22)
-        .background(Color.white.opacity(0.05))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.09), lineWidth: 0.5))
-        .cornerRadius(20)
+        .card(padding: 22, cornerRadius: 18)
         .padding(.horizontal, 16)
     }
 }
@@ -362,6 +331,7 @@ struct TrackerView: View {
 struct TrackerRow: View {
 
     let item: TrackedApplication
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var dateText: String {
         if item.status.hasApplied, let appliedAt = item.appliedAt {
@@ -387,59 +357,53 @@ struct TrackerRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(item.status.color.opacity(0.12))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .stroke(item.status.color.opacity(0.25), lineWidth: 0.5)
-                    )
-                    .frame(width: 48, height: 48)
+            if !typeSize.isAccessibilitySize {
                 Image(systemName: "building.2.fill")
-                    .font(.system(size: 20))
+                    .font(.title3)
                     .foregroundColor(item.status.color)
+                    .frame(width: 48, height: 48)
+                    .background(item.status.softColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityHidden(true)
             }
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(item.snapshot.title)
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
-                    .lineLimit(2)
+                    .font(.headline)
+                    .foregroundColor(AppTheme.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 6 : 3)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(item.snapshot.company)
-                    .font(.system(size: 13))
-                    .foregroundColor(.white.opacity(0.45))
-                    .lineLimit(1)
+                    .font(.subheadline)
+                    .foregroundColor(AppTheme.textSecondary)
+                    .lineLimit(2)
 
-                HStack(spacing: 8) {
+                ChipFlowLayout(spacing: 8) {
                     StatusBadge(status: item.status)
-                    Text(dateText)
-                        .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.3))
-                    if item.isPendingSync {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.3))
-                            .accessibilityLabel("Waiting to sync")
+                    HStack(spacing: 6) {
+                        Text(dateText)
+                            .font(.caption)
+                            .foregroundColor(AppTheme.textSecondary)
+                        if item.isPendingSync {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundColor(AppTheme.textTertiary)
+                                .accessibilityLabel("Waiting to sync")
+                        }
                     }
+                    .padding(.vertical, 4)
                 }
                 .padding(.top, 2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(.white.opacity(0.2))
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(AppTheme.textTertiary)
                 .padding(.top, 4)
+                .accessibilityHidden(true)
         }
-        .padding(16)
-        .background(Color.white.opacity(0.05))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.white.opacity(0.09), lineWidth: 0.5)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .card(padding: 16, cornerRadius: 18)
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }

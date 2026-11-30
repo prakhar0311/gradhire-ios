@@ -27,7 +27,11 @@ struct AppRootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: session.phase)
-        .preferredColorScheme(.dark)
+        .modifier(AppearanceModifier())
+        // Light for guests; a signed-in user's saved theme
+        .onChange(of: session.phase, initial: true) { _, phase in
+            ThemeStore.shared.sessionChanged(to: phase)
+        }
         .sheet(item: $session.signInRequest, onDismiss: session.signInSheetDismissed) { reason in
             AccountView(reason: reason.title, detail: reason.detail(hasResume: resumeManager.hasResume), dismissOnSignIn: true)
                 .environmentObject(auth)
@@ -84,16 +88,18 @@ private struct NoticeToast: View {
             if let notice = session.notice {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(AppTheme.teal)
+                        .foregroundColor(AppTheme.success)
+                        .accessibilityHidden(true)
                     Text(notice)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.white)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(AppTheme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.5))
+                .background(AppTheme.surface, in: Capsule())
+                .overlay(Capsule().stroke(AppTheme.border, lineWidth: 0.5))
+                .shadow(color: AppTheme.shadow, radius: 12, y: 4)
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -117,7 +123,7 @@ private struct SplashView: View {
 
     var body: some View {
         ZStack {
-            AppBackground(animated: false)
+            AppBackground()
             AppLogo(size: 72)
         }
         .accessibilityElement(children: .ignore)
@@ -134,12 +140,13 @@ struct AppLogo: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                .fill(AppTheme.brandGradientDiagonal)
+                .fill(AppTheme.brandGradient)
                 .frame(width: size, height: size)
-                .shadow(color: AppTheme.purple.opacity(0.45), radius: size * 0.3, x: 0, y: size * 0.1)
+                .shadow(color: AppTheme.shadow, radius: size * 0.12, x: 0, y: size * 0.05)
+            // Sized to the logo mark, which has a fixed size
             Image(systemName: "graduationcap.fill")
                 .font(.system(size: size * 0.44, weight: .semibold))
-                .foregroundColor(.white)
+                .foregroundColor(AppTheme.onBrand)
         }
         .accessibilityHidden(true)
     }
@@ -170,20 +177,19 @@ struct WelcomeView: View {
                         AppLogo(size: 76)
 
                         Text("GradHire")
-                            .font(.system(size: titleSize, weight: .black, design: .rounded))
-                            .foregroundColor(.white)
+                            .font(.system(size: titleSize, weight: .bold))
+                            .foregroundColor(AppTheme.textPrimary)
                             .accessibilityAddTraits(.isHeader)
 
                         Text("Find fresher jobs that match your resume")
-                            .font(.system(size: messageSize, weight: .medium))
-                            .foregroundColor(.white.opacity(0.7))
+                            .font(.system(size: messageSize))
+                            .foregroundColor(AppTheme.textSecondary)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
 
-                        HStack(spacing: 14) {
-                            point("doc.text.magnifyingglass", "Match")
-                            point("wand.and.stars", "Improve")
-                            point("checklist", "Track")
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 14) { points }
+                            VStack(alignment: .leading, spacing: 8) { points }
                         }
                         .padding(.top, 6)
                     }
@@ -196,21 +202,22 @@ struct WelcomeView: View {
                         if let message = session.welcomeMessage {
                             HStack(spacing: 8) {
                                 Image(systemName: "exclamationmark.circle.fill")
-                                    .foregroundColor(AppTheme.amber)
+                                    .foregroundColor(AppTheme.warning)
+                                    .accessibilityHidden(true)
                                 Text(message)
-                                    .font(.system(size: 13))
-                                    .foregroundColor(.white.opacity(0.8))
+                                    .font(.subheadline)
+                                    .foregroundColor(AppTheme.textPrimary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(AppTheme.amber.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .background(AppTheme.warningSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
 
                         if !session.legacyBookmarks.isEmpty {
                             let count = session.legacyBookmarks.count
                             Text("You have \(count) saved job\(count == 1 ? "" : "s") from the previous version. Sign in to keep \(count == 1 ? "it" : "them").")
-                                .font(.system(size: 13))
+                                .font(.subheadline)
                                 .foregroundColor(AppTheme.teal)
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -222,8 +229,8 @@ struct WelcomeView: View {
                             session.continueAsGuest()
                         } label: {
                             Text("Continue as guest")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundColor(.white.opacity(0.65))
+                                .font(.body.weight(.semibold))
+                                .foregroundColor(AppTheme.accent)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                                 .contentShape(Rectangle())
@@ -231,27 +238,25 @@ struct WelcomeView: View {
                         .disabled(auth.isWorking)
 
                         Text("As a guest, nothing is saved after you close the app.")
-                            .font(.system(size: 11))
-                            .foregroundColor(.white.opacity(0.35))
+                            .font(.footnote)
+                            .foregroundColor(AppTheme.textSecondary)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(20)
-                    .background(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .fill(Color.black.opacity(0.25))
-                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .stroke(Color.white.opacity(0.1), lineWidth: 0.5)
-                    )
+                    .card(padding: 20, cornerRadius: 22)
                     .padding(.bottom, 24)
                 }
                 .frame(maxWidth: 440)
                 .padding(.horizontal, 20)
                 .frame(maxWidth: .infinity)
             }
+        }
+        .overlay(alignment: .topLeading) {
+            ThemeToggleButton()
+                .background(AppTheme.surface, in: Circle())
+                .overlay(Circle().stroke(AppTheme.border, lineWidth: 0.5))
+                .padding(.leading, 16)
+                .padding(.top, 8)
         }
         .alert(
             "Something went wrong",
@@ -269,14 +274,22 @@ struct WelcomeView: View {
         }
     }
 
+    @ViewBuilder
+    private var points: some View {
+        point("doc.text.magnifyingglass", "Match")
+        point("wand.and.stars", "Improve")
+        point("checklist", "Track")
+    }
+
     private func point(_ icon: String, _ text: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(AppTheme.teal)
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(AppTheme.accent)
             Text(text)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(.white.opacity(0.6))
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(AppTheme.textSecondary)
+                .fixedSize()
         }
     }
 }

@@ -61,18 +61,8 @@ struct JobListView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(
-            AppTheme.base,
-            for: .navigationBar
-        )
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbarBackground(AppTheme.background, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(selectedTab == .forYou ? "JOB MATCHES" : "NEW GRAD JOBS")
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(1.5)
-                    .foregroundColor(.white.opacity(0.35))
-            }
             ToolbarItem(placement: .navigationBarTrailing) {
                 AccountButton()
             }
@@ -115,16 +105,16 @@ struct JobListView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(selectedTab == .forYou ? "Best Matches" : "New Grad Jobs")
-                .font(.system(size: 32, weight: .black, design: .rounded))
-                .foregroundColor(.white)
+                .font(.largeTitle.bold())
+                .foregroundColor(AppTheme.textPrimary)
 
             Text(
                 selectedTab == .forYou
                 ? "AI matched roles for your resume"
                 : "Fresh entry-level openings, newest first"
             )
-            .font(.system(size: 13))
-            .foregroundColor(.white.opacity(0.38))
+            .font(.subheadline)
+            .foregroundColor(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
@@ -259,8 +249,8 @@ struct JobListView: View {
 
         case .loaded:
             Text(searchCountText(query))
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(.white.opacity(0.45))
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(AppTheme.textSecondary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
                 .padding(.horizontal, 16)
@@ -298,16 +288,15 @@ struct JobListView: View {
 
         } else if search.hasMore {
             ProgressView()
-                .tint(AppTheme.violet)
+                .tint(AppTheme.accent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
                 .onAppear { search.loadMoreIfNeeded() }
 
         } else {
             Text("That's every match")
-                .font(.system(size: 11, weight: .semibold))
-                .tracking(1.2)
-                .foregroundColor(.white.opacity(0.22))
+                .font(.footnote.weight(.medium))
+                .foregroundColor(AppTheme.textTertiary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
         }
@@ -364,16 +353,15 @@ struct JobListView: View {
 
         } else if allJobs.hasMore {
             ProgressView()
-                .tint(AppTheme.violet)
+                .tint(AppTheme.accent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
                 .onAppear { allJobs.loadMoreIfNeeded() }
 
         } else {
             Text("You're all caught up")
-                .font(.system(size: 11, weight: .semibold))
-                .tracking(1.2)
-                .foregroundColor(.white.opacity(0.22))
+                .font(.footnote.weight(.medium))
+                .foregroundColor(AppTheme.textTertiary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
         }
@@ -443,41 +431,29 @@ struct JobsTabPicker: View {
                     }
                 } label: {
                     Text(tab.rawValue)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 11)
-                        .foregroundColor(selection == tab ? .white : .white.opacity(0.45))
+                        .padding(.vertical, 10)
+                        .foregroundColor(selection == tab ? AppTheme.textPrimary : AppTheme.textSecondary)
                         .background {
                             if selection == tab {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [
-                                                AppTheme.purple.opacity(0.5),
-                                                AppTheme.teal.opacity(0.3)
-                                            ],
-                                            startPoint: .leading,
-                                            endPoint: .trailing
-                                        )
-                                    )
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(AppTheme.surface)
+                                    .shadow(color: AppTheme.shadow, radius: 3, y: 1)
                                     .matchedGeometryEffect(id: "selectedTab", in: namespace)
                             }
                         }
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == tab ? .isSelected : [])
             }
         }
-        .padding(4)
-        .background(Color.white.opacity(0.05))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(Color.white.opacity(0.09), lineWidth: 0.5)
-        )
-        .cornerRadius(16)
+        .padding(3)
+        .background(AppTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 }
 
-// MARK: - Dark Job Card
+// MARK: - Job Card
 
 struct DarkJobCard: View {
 
@@ -488,181 +464,151 @@ struct DarkJobCard: View {
     let isBookmarked: Bool
     let onBookmarkTap: () -> Void
 
-    @State private var pulse = false
-
     private var isSaved: Bool { isBookmarked }
 
-    private var iconColor: Color {
-        switch job.matchScore {
-        case (85...100)?: return AppTheme.purple
-        case (65..<85)?:  return AppTheme.teal
-        case nil:         return AppTheme.purple
-        default:          return AppTheme.amber
-        }
-    }
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-
-            // Company icon
-            ZStack {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(iconColor.opacity(0.12))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .stroke(iconColor.opacity(0.25), lineWidth: 0.5)
-                    )
-                    .frame(width: 52, height: 52)
-
-                Image(systemName: "building.2.fill")
-                    .font(.system(size: 22))
-                    .foregroundColor(iconColor)
-            }
-
-            // Text column
-            VStack(alignment: .leading, spacing: 5) {
-
-                HStack(alignment: .top, spacing: 7) {
-                    Text(job.title)
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    if let matchScore = job.matchScore, matchScore >= 85 {
-                        Text("TOP MATCH")
-                            .font(.system(size: 9, weight: .black))
-                            .tracking(0.5)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(
-                                LinearGradient(
-                                    colors: [
-                                        AppTheme.amber,
-                                        Color(red: 0.98, green: 0.45, blue: 0.08)
-                                    ],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                            .foregroundColor(.white)
-                            .cornerRadius(6)
-                            .scaleEffect(pulse ? 1.04 : 1.0)
-                            .fixedSize()
-                            .onAppear {
-                                withAnimation(
-                                    .easeInOut(duration: 1.8)
-                                    .repeatForever(autoreverses: true)
-                                ) { pulse = true }
+        Group {
+            if typeSize.isAccessibilitySize {
+                // Largest text sizes: controls on top, text gets the full width
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .center, spacing: 12) {
+                        companyIcon
+                        Spacer(minLength: 0)
+                        if let matchScore = job.matchScore {
+                            DarkMatchRing(score: matchScore)
+                                .accessibilityLabel("Quick match \(matchScore) percent")
+                        }
+                        bookmarkButton
+                    }
+                    textColumn
+                }
+            } else {
+                HStack(alignment: .top, spacing: 14) {
+                    companyIcon
+                    textColumn
+                    VStack(spacing: 10) {
+                        bookmarkButton
+                        if let matchScore = job.matchScore {
+                            // The quick word-overlap match (Optimize has the detailed score)
+                            VStack(spacing: 3) {
+                                DarkMatchRing(score: matchScore)
+                                Text("Quick match")
+                                    .font(.caption2)
+                                    .foregroundColor(AppTheme.textTertiary)
+                                    .fixedSize()
                             }
-                    }
-                }
-
-                Text(job.company)
-                    .font(.system(size: 13))
-                    .foregroundColor(.white.opacity(0.45))
-
-                Text(job.location)
-                    .font(.system(size: 11))
-                    .foregroundColor(.white.opacity(0.25))
-                    .padding(.bottom, 6)
-
-                // Real metadata from the posting (shown only when Adzuna provides it)
-                if status != nil || job.experienceLabel != nil || job.contractLabel != nil || job.postedAgoText != nil {
-                    HStack(spacing: 6) {
-                        if let status {
-                            StatusBadge(status: status)
-                        }
-                        // One posting tag fits beside the date: experience wins over contract
-                        if let experience = job.experienceLabel {
-                            DarkTag(text: experience, teal: false)
-                        } else if let contract = job.contractLabel {
-                            DarkTag(text: contract, teal: false)
-                        }
-                        if let postedAgo = job.postedAgoText {
-                            DarkTag(text: postedAgo, teal: true)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Quick match \(matchScore) percent")
                         }
                     }
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Right controls
-            VStack(spacing: 10) {
-
-                Button(action: {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    onBookmarkTap()
-                }) {
-                    Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
-                        .font(.system(size: 17, weight: .semibold))
-                        .contentTransition(.symbolEffect(.replace))
-                        .foregroundColor(
-                            isSaved
-                            ? AppTheme.teal
-                            : .white.opacity(0.3)
-                        )
-                        .frame(width: 34, height: 34)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(isSaved ? "Remove from tracker" : "Save to tracker")
-
-                if let matchScore = job.matchScore {
-                    // The quick word-overlap match (Optimize has the detailed score)
-                    VStack(spacing: 2) {
-                        DarkMatchRing(score: matchScore)
-                        Text("Quick match")
-                            .font(.system(size: 8, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.35))
-                            .fixedSize()
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Quick match \(matchScore) percent")
-                }
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.2))
             }
         }
-        .padding(16)
-        .background(Color.white.opacity(0.05))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.white.opacity(0.09), lineWidth: 0.5)
-        )
-        .cornerRadius(20)
+        .card(padding: 16, cornerRadius: 18)
+    }
+
+    // Company icon, tinted by the match
+    private var companyIcon: some View {
+        Image(systemName: "building.2.fill")
+            .font(.title3)
+            .foregroundColor(job.matchScore.map(AppTheme.scoreColor) ?? AppTheme.accent)
+            .frame(width: 48, height: 48)
+            .background(
+                job.matchScore.map(AppTheme.scoreSoftColor) ?? AppTheme.accentSoft,
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+            .accessibilityHidden(true)
+    }
+
+    private var textColumn: some View {
+        VStack(alignment: .leading, spacing: 4) {
+
+            Text(job.title)
+                .font(.headline)
+                .foregroundColor(AppTheme.textPrimary)
+                .lineLimit(typeSize.isAccessibilitySize ? 5 : 3)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let matchScore = job.matchScore, matchScore >= 85 {
+                Text("TOP MATCH")
+                    .font(.caption2.weight(.bold))
+                    .tracking(0.5)
+                    .foregroundColor(AppTheme.success)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(AppTheme.successSoft, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+
+            Text(job.company)
+                .font(.subheadline)
+                .foregroundColor(AppTheme.textSecondary)
+
+            Text(job.location)
+                .font(.footnote)
+                .foregroundColor(AppTheme.textTertiary)
+                .padding(.bottom, 6)
+
+            // Real metadata from the posting (shown only when Adzuna provides it)
+            if status != nil || job.experienceLabel != nil || job.contractLabel != nil || job.postedAgoText != nil {
+                ChipFlowLayout(spacing: 6) { tags }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var bookmarkButton: some View {
+        Button(action: {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onBookmarkTap()
+        }) {
+            Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
+                .font(.body.weight(.semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundColor(isSaved ? AppTheme.accent : AppTheme.textTertiary)
+                .frame(width: 34, height: 34)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(isSaved ? "Remove from tracker" : "Save to tracker")
+    }
+
+    @ViewBuilder
+    private var tags: some View {
+        if let status {
+            StatusBadge(status: status)
+        }
+        // One posting tag fits beside the date: experience wins over contract
+        if let experience = job.experienceLabel {
+            DarkTag(text: experience, teal: false)
+        } else if let contract = job.contractLabel {
+            DarkTag(text: contract, teal: false)
+        }
+        if let postedAgo = job.postedAgoText {
+            DarkTag(text: postedAgo, teal: true)
+        }
     }
 }
 
-// MARK: - Dark Tag
+// MARK: - Tag
 
 struct DarkTag: View {
     let text: String
+    /// Teal for freshness ("2d ago"); neutral otherwise
     let teal: Bool
-
-    var color: Color {
-        teal
-        ? AppTheme.teal
-        : AppTheme.purple
-    }
 
     var body: some View {
         Text(text)
-            .font(.system(size: 10, weight: .medium))
-            .foregroundColor(color.opacity(0.9))
+            .font(.caption.weight(.medium))
+            .foregroundColor(teal ? AppTheme.teal : AppTheme.textSecondary)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
-            .background(color.opacity(0.1))
-            .overlay(
-                Capsule()
-                    .stroke(color.opacity(0.25), lineWidth: 0.5)
-            )
-            .clipShape(Capsule())
+            .background(teal ? AppTheme.tealSoft : AppTheme.surfaceMuted, in: Capsule())
+            .fixedSize()
     }
 }
 
-// MARK: - Dark Match Ring
+// MARK: - Match Ring
 
 struct DarkMatchRing: View {
 
@@ -672,8 +618,6 @@ struct DarkMatchRing: View {
     var isLoading = false
     /// Animate from this score (e.g. before → after) instead of from zero
     var from: Int? = nil
-    /// A soft glow in the ring's colors (hero use)
-    var glows = false
     /// Called when the ring reaches `score` (e.g. for a haptic)
     var onReveal: (() -> Void)? = nil
 
@@ -682,34 +626,17 @@ struct DarkMatchRing: View {
     @State private var spin = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var ringColors: [Color] {
-        switch score {
-        case 85...100: return [
-            AppTheme.teal,
-            AppTheme.purple
-        ]
-        case 65..<85: return [
-            AppTheme.purple,
-            AppTheme.teal
-        ]
-        default: return [
-            AppTheme.amber,
-            Color(red: 0.98, green: 0.45, blue: 0.08)
-        ]
-        }
-    }
-
     var body: some View {
         ZStack {
             Circle()
-                .stroke(Color.white.opacity(0.07), lineWidth: lineWidth)
+                .stroke(AppTheme.surfaceMuted, lineWidth: lineWidth)
 
             if isLoading {
                 // Spinner instead of a (possibly stale) number
                 Circle()
                     .trim(from: 0, to: 0.28)
                     .stroke(
-                        AppTheme.violet,
+                        AppTheme.accent,
                         style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                     )
                     .rotationEffect(.degrees(spin ? 270 : -90))
@@ -723,23 +650,20 @@ struct DarkMatchRing: View {
                 Circle()
                     .trim(from: 0, to: progress)
                     .stroke(
-                        LinearGradient(
-                            colors: ringColors,
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
+                        AppTheme.scoreColor(shown ?? score),
                         style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
 
+                // Sized to the ring, which has a fixed size
                 Text("\(shown ?? score)%")
-                    .font(.system(size: max(9, size * 0.22), weight: .bold))
-                    .foregroundColor(.white)
+                    .font(.system(size: max(10, size * 0.24), weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundColor(AppTheme.textPrimary)
                     .contentTransition(.numericText(value: Double(shown ?? score)))
             }
         }
         .frame(width: size, height: size)
-        .shadow(color: glows ? (ringColors.first ?? .clear).opacity(0.45) : .clear, radius: glows ? size * 0.14 : 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .onAppear {
@@ -789,45 +713,40 @@ struct DarkSkeletonCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            RoundedRectangle(cornerRadius: 15)
-                .fill(Color.white.opacity(0.06))
-                .frame(width: 52, height: 52)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(AppTheme.surfaceMuted)
+                .frame(width: 48, height: 48)
 
             VStack(alignment: .leading, spacing: 9) {
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.white.opacity(0.07))
+                    .fill(AppTheme.surfaceMuted)
                     .frame(height: 12)
                     .frame(maxWidth: .infinity)
 
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.white.opacity(0.05))
+                    .fill(AppTheme.surfaceMuted)
                     .frame(height: 10)
                     .frame(maxWidth: 160)
 
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.white.opacity(0.04))
+                    .fill(AppTheme.surfaceMuted)
                     .frame(height: 9)
                     .frame(maxWidth: 100)
 
                 HStack(spacing: 6) {
                     Capsule()
-                        .fill(Color.white.opacity(0.05))
+                        .fill(AppTheme.surfaceMuted)
                         .frame(width: 58, height: 18)
                     Capsule()
-                        .fill(Color.white.opacity(0.05))
+                        .fill(AppTheme.surfaceMuted)
                         .frame(width: 84, height: 18)
                 }
                 .padding(.top, 4)
             }
         }
-        .padding(16)
-        .background(Color.white.opacity(0.04))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.white.opacity(0.07), lineWidth: 0.5)
-        )
         .shimmering()
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .card(padding: 16, cornerRadius: 18)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading job")
     }
 }
@@ -837,18 +756,14 @@ struct DarkSkeletonCard: View {
 struct ShimmerModifier: ViewModifier {
 
     @State private var phase: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .overlay(
                 GeometryReader { geo in
                     LinearGradient(
-                        colors: [
-                            Color.clear,
-                            Color.white.opacity(0.07),
-                            AppTheme.violet.opacity(0.08),
-                            Color.clear
-                        ],
+                        colors: [.clear, AppTheme.shimmer, .clear],
                         startPoint: .leading,
                         endPoint: .trailing
                     )
@@ -856,8 +771,10 @@ struct ShimmerModifier: ViewModifier {
                     .offset(x: -geo.size.width * 0.6 + phase * geo.size.width * 1.6)
                 }
                 .allowsHitTesting(false)
+                .opacity(reduceMotion ? 0 : 1)
             )
             .onAppear {
+                guard !reduceMotion else { return }
                 withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
                     phase = 1
                 }
@@ -878,45 +795,30 @@ struct DarkErrorView: View {
     let retryAction: () -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 12) {
             Image(systemName: "wifi.exclamationmark")
-                .font(.system(size: 36))
-                .foregroundColor(AppTheme.purple.opacity(0.7))
+                .font(.largeTitle)
+                .foregroundColor(AppTheme.textTertiary)
+                .accessibilityHidden(true)
 
             Text("Couldn't load jobs")
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundColor(.white.opacity(0.7))
+                .font(.headline)
+                .foregroundColor(AppTheme.textPrimary)
 
             Text(message)
-                .font(.system(size: 14))
-                .foregroundColor(.white.opacity(0.45))
+                .font(.subheadline)
+                .foregroundColor(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
 
             Button(action: retryAction) {
                 Label("Retry", systemImage: "arrow.clockwise")
-                    .font(.system(size: 14, weight: .semibold))
-                    .padding(.horizontal, 28)
-                    .padding(.vertical, 12)
-                    .background(AppTheme.purple.opacity(0.2))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(
-                                AppTheme.purple.opacity(0.4),
-                                lineWidth: 0.5
-                            )
-                    )
-                    .foregroundColor(AppTheme.lavender)
-                    .cornerRadius(14)
             }
+            .buttonStyle(SecondaryButtonStyle())
+            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
-        .padding(32)
-        .background(Color.white.opacity(0.04))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.white.opacity(0.08), lineWidth: 0.5)
-        )
-        .cornerRadius(20)
+        .card(padding: 28, cornerRadius: 18)
     }
 }
 
@@ -930,48 +832,31 @@ struct DarkEmptyView: View {
     var action: (() -> Void)? = nil
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 40))
-                .foregroundColor(.white.opacity(0.12))
+                .font(.largeTitle)
+                .foregroundColor(AppTheme.textTertiary)
+                .accessibilityHidden(true)
 
             Text(title)
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundColor(.white.opacity(0.5))
-
-            Text(message)
-                .font(.system(size: 13))
-                .foregroundColor(.white.opacity(0.28))
+                .font(.headline)
+                .foregroundColor(AppTheme.textPrimary)
                 .multilineTextAlignment(.center)
 
+            Text(message)
+                .font(.subheadline)
+                .foregroundColor(AppTheme.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
             if let actionTitle, let action {
-                Button(action: action) {
-                    Text(actionTitle)
-                        .font(.system(size: 14, weight: .semibold))
-                        .padding(.horizontal, 28)
-                        .padding(.vertical, 12)
-                        .background(AppTheme.purple.opacity(0.2))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14)
-                                .stroke(
-                                    AppTheme.purple.opacity(0.4),
-                                    lineWidth: 0.5
-                                )
-                        )
-                        .foregroundColor(AppTheme.lavender)
-                        .cornerRadius(14)
-                }
-                .padding(.top, 4)
+                Button(actionTitle, action: action)
+                    .buttonStyle(SecondaryButtonStyle())
+                    .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(40)
-        .background(Color.white.opacity(0.04))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.white.opacity(0.08), lineWidth: 0.5)
-        )
-        .cornerRadius(20)
+        .card(padding: 32, cornerRadius: 18)
     }
 }
 
@@ -989,44 +874,42 @@ struct DarkInlineBanner: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.circle.fill")
-                .foregroundColor(AppTheme.coral)
+                .foregroundColor(AppTheme.danger)
+                .accessibilityHidden(true)
 
             Text(message)
-                .font(.system(size: 12))
-                .foregroundColor(.white.opacity(0.5))
+                .font(.footnote)
+                .foregroundColor(AppTheme.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
 
             if isBusy {
                 HStack(spacing: 6) {
                     ProgressView()
                         .controlSize(.mini)
-                        .tint(AppTheme.lavender)
+                        .tint(AppTheme.accent)
                     Text(busyTitle)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(AppTheme.lavender.opacity(0.7))
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(AppTheme.textSecondary)
                 }
             } else if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(AppTheme.lavender)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(AppTheme.accent)
             }
 
             if let onDismiss {
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.35))
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(AppTheme.textTertiary)
+                        .frame(minWidth: 28, minHeight: 28)
                 }
                 .accessibilityLabel("Dismiss")
             }
         }
         .padding(14)
-        .background(AppTheme.coral.opacity(0.07))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(AppTheme.coral.opacity(0.2), lineWidth: 0.5)
-        )
-        .cornerRadius(14)
+        .background(AppTheme.dangerSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 

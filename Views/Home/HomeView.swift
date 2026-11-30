@@ -40,15 +40,8 @@ struct HomeView: View {
             .refreshable { await refreshAll() }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(AppTheme.base, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbarBackground(AppTheme.background, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text("HOME")
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(1.5)
-                    .foregroundColor(.white.opacity(0.35))
-            }
             ToolbarItem(placement: .navigationBarTrailing) {
                 AccountButton()
             }
@@ -181,14 +174,14 @@ struct HomeView: View {
     private var greeting: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text("Hi \(firstName) 👋")
-                .font(.system(size: 32, weight: .black, design: .rounded))
-                .foregroundColor(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .font(.largeTitle.bold())
+                .foregroundColor(AppTheme.textPrimary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
 
             Text(isSignedIn ? "Here's where your job search stands" : "Find and land your first role")
-                .font(.system(size: 13))
-                .foregroundColor(.white.opacity(0.38))
+                .font(.subheadline)
+                .foregroundColor(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
@@ -215,24 +208,21 @@ private struct NewUserCard: View {
     var body: some View {
         DashboardCard {
             VStack(alignment: .leading, spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(AppTheme.brandGradientDiagonal)
-                        .frame(width: 52, height: 52)
-                    Image(systemName: "doc.text.magnifyingglass")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundColor(.white)
-                }
-                .accessibilityHidden(true)
+                Image(systemName: "doc.text.magnifyingglass")
+                    .font(.title2.weight(.semibold))
+                    .foregroundColor(AppTheme.accent)
+                    .frame(width: 52, height: 52)
+                    .background(AppTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityHidden(true)
 
                 Text("Upload your resume to get matched jobs")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(.title3.bold())
+                    .foregroundColor(AppTheme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text("We'll match it to fresher roles, score how ready it is, and show you which skills to add. Your progress will appear here.")
-                    .font(.system(size: 13))
-                    .foregroundColor(.white.opacity(0.55))
+                    .font(.subheadline)
+                    .foregroundColor(AppTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 DashboardButton(title: "Upload Resume", icon: "arrow.up.doc.fill", prominent: true) {
@@ -243,8 +233,8 @@ private struct NewUserCard: View {
                     router.jobsTab = .allJobs
                     router.show(.jobs)
                 }
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(AppTheme.lavender)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(AppTheme.accent)
                 .frame(maxWidth: .infinity)
             }
         }
@@ -273,6 +263,7 @@ private struct ResumeCardSection: View {
     // resume is saved, renamed, deleted or made active
     @EnvironmentObject private var resumeManager: ResumeManager
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var title: String? {
         if let active = resumeManager.activeResume { return active.displayTitle }
@@ -282,31 +273,33 @@ private struct ResumeCardSection: View {
     var body: some View {
         DashboardCard(title: "YOUR RESUME") {
             if let title {
-                HStack(alignment: .center, spacing: 16) {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
+                layout {
                     VStack(spacing: 4) {
                         DarkMatchRing(score: readiness ?? 0, size: 64, lineWidth: 6, isLoading: readinessLoading)
                             .opacity(readiness == nil && !readinessLoading ? 0.35 : 1)
                         Text("Quick match")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.4))
+                            .font(.caption2)
+                            .foregroundColor(AppTheme.textTertiary)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(readiness.map { "Quick match \($0) out of 100" } ?? "Quick match not available yet")
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title)
-                            .font(.system(size: 16, weight: .bold, design: .rounded))
-                            .foregroundColor(.white)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+                            .font(.headline)
+                            .foregroundColor(AppTheme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Text(subtitle)
-                            .font(.system(size: 12))
-                            .foregroundColor(.white.opacity(0.45))
+                            .font(.footnote)
+                            .foregroundColor(AppTheme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                         if isSignedIn {
                             Text(tailoredText)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(AppTheme.teal)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(AppTheme.accent)
                         }
                     }
                     Spacer(minLength: 0)
@@ -318,8 +311,8 @@ private struct ResumeCardSection: View {
                 .padding(.top, 4)
 
                 Text("Quick match is the average match of your top 10 jobs. Tailor your resume for a job to see its detailed score.")
-                    .font(.system(size: 10))
-                    .foregroundColor(.white.opacity(0.28))
+                    .font(.caption)
+                    .foregroundColor(AppTheme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
 
             } else if isSignedIn && resumeManager.availability == .loading {
@@ -327,8 +320,8 @@ private struct ResumeCardSection: View {
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Upload your resume to get matched to jobs and see how well you match.")
-                        .font(.system(size: 13))
-                        .foregroundColor(.white.opacity(0.55))
+                        .font(.subheadline)
+                        .foregroundColor(AppTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     DashboardButton(title: "Upload resume", icon: "arrow.up.doc.fill", prominent: true) {
                         router.show(.resume)
@@ -363,13 +356,16 @@ private struct PipelineSection: View {
 
     @EnvironmentObject private var tracker: TrackerStore
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         DashboardCard(title: "APPLICATION PIPELINE") {
             if tracker.items.isEmpty && !tracker.hasSynced && tracker.isSyncing {
                 SkeletonLines(count: 2)
             } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                // Two columns at the largest text sizes, so labels fit
+                let columns = typeSize.isAccessibilitySize ? 2 : 3
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
                     ForEach(ApplicationStatus.allCases, id: \.self) { status in
                         tile(status)
                     }
@@ -398,14 +394,16 @@ private struct PipelineSection: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(count)")
-                    .font(.system(size: 22, weight: .black, design: .rounded))
-                    .foregroundColor(count == 0 ? .white.opacity(0.35) : .white)
+                    .font(.title2.bold())
+                    .monospacedDigit()
+                    .foregroundColor(count == 0 ? AppTheme.textTertiary : AppTheme.textPrimary)
                     .contentTransition(.numericText())
                 HStack(spacing: 4) {
                     Image(systemName: status.icon)
-                        .font(.system(size: 8, weight: .bold))
+                        .font(.caption2.weight(.bold))
+                        .imageScale(.small)
                     Text(status.title)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -414,12 +412,7 @@ private struct PipelineSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(status.color.opacity(0.08))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(status.color.opacity(0.22), lineWidth: 0.5)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(status.softColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(status.title): \(count). Show in tracker")
@@ -452,26 +445,26 @@ private struct ThisWeekSection: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(appliedThisWeek) application\(appliedThisWeek == 1 ? "" : "s")")
-                        .font(.system(size: 20, weight: .black, design: .rounded))
-                        .foregroundColor(.white)
+                        .font(.title3.bold())
+                        .foregroundColor(AppTheme.textPrimary)
                         .contentTransition(.numericText())
                     Text(goalText)
-                        .font(.system(size: 12))
-                        .foregroundColor(.white.opacity(0.45))
+                        .font(.footnote)
+                        .foregroundColor(AppTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
 
                 if dashboard.goalStatus == .failed && !dashboard.hasData {
                     Button("Retry") { dashboard.retryGoal() }
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(AppTheme.lavender)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(AppTheme.accent)
                 } else {
                     Button(dashboard.data.weeklyGoal == nil ? "Set goal" : "Edit") {
                         showGoalEditor = true
                     }
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(AppTheme.lavender)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(AppTheme.accent)
                     .disabled(dashboard.goalStatus == .loading && !dashboard.hasData)
                     .accessibilityLabel(dashboard.data.weeklyGoal == nil ? "Set a weekly goal" : "Edit weekly goal")
                 }
@@ -499,20 +492,16 @@ private struct GoalRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(Color.white.opacity(0.08), lineWidth: 6)
+                .stroke(AppTheme.surfaceMuted, lineWidth: 6)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(
-                    AngularGradient(
-                        colors: [AppTheme.purple, AppTheme.teal],
-                        center: .center
-                    ),
-                    style: StrokeStyle(lineWidth: 6, lineCap: .round)
-                )
+                .stroke(AppTheme.accent, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+            // Sized to the ring, which has a fixed size
             Text("\(value)/\(goal)")
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundColor(.white)
+                .font(.system(size: 13, weight: .semibold))
+                .monospacedDigit()
+                .foregroundColor(AppTheme.textPrimary)
         }
         .frame(width: 58, height: 58)
         .onAppear { withAnimation(.easeOut(duration: 0.9)) { progress = target } }
@@ -533,23 +522,22 @@ private struct WeeklyGoalEditor: View {
     var body: some View {
         VStack(spacing: 18) {
             Text("Weekly goal")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundColor(.white)
+                .font(.title3.bold())
+                .foregroundColor(AppTheme.textPrimary)
                 .padding(.top, 24)
 
             Text("How many jobs do you want to apply to each week?")
-                .font(.system(size: 13))
-                .foregroundColor(.white.opacity(0.5))
+                .font(.subheadline)
+                .foregroundColor(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
 
             Stepper(value: $goal, in: 1...50) {
                 Text("\(goal) application\(goal == 1 ? "" : "s") a week")
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(.headline)
+                    .foregroundColor(AppTheme.textPrimary)
             }
             .padding(14)
-            .background(Color.white.opacity(0.05))
-            .cornerRadius(14)
+            .background(AppTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
             DashboardButton(title: "Save Goal", prominent: true) {
                 onSave(goal)
@@ -561,15 +549,14 @@ private struct WeeklyGoalEditor: View {
                     onSave(nil)
                     dismiss()
                 }
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(AppTheme.coral)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(AppTheme.danger)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppTheme.surface.ignoresSafeArea())
-        .preferredColorScheme(.dark)
         .onAppear { goal = current ?? 5 }
     }
 }
@@ -596,24 +583,23 @@ private struct FollowUpsSection: View {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.snapshot.title)
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(.white)
-                                .lineLimit(1)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(AppTheme.textPrimary)
+                                .lineLimit(2)
                             Text("\(item.snapshot.company) · applied \(TrackerRow.relative(item.appliedAt ?? Date()))")
-                                .font(.system(size: 11))
-                                .foregroundColor(.white.opacity(0.4))
-                                .lineLimit(1)
+                                .font(.caption)
+                                .foregroundColor(AppTheme.textSecondary)
+                                .lineLimit(2)
                         }
                         Spacer(minLength: 6)
 
                         NavigationLink(destination: TrackerDetailView(jobId: item.jobId)) {
                             Text("Open")
-                                .font(.system(size: 12, weight: .semibold))
-                                .padding(.horizontal, 10)
+                                .font(.footnote.weight(.semibold))
+                                .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
-                                .background(Color.white.opacity(0.07))
-                                .foregroundColor(.white.opacity(0.8))
-                                .clipShape(Capsule())
+                                .background(AppTheme.surfaceMuted, in: Capsule())
+                                .foregroundColor(AppTheme.textPrimary)
                         }
 
                         Button {
@@ -621,11 +607,10 @@ private struct FollowUpsSection: View {
                             withAnimation { tracker.markFollowedUp(item.jobId) }
                         } label: {
                             Image(systemName: "checkmark")
-                                .font(.system(size: 12, weight: .bold))
-                                .frame(width: 30, height: 30)
-                                .background(AppTheme.teal.opacity(0.18))
-                                .foregroundColor(AppTheme.teal)
-                                .clipShape(Circle())
+                                .font(.footnote.weight(.bold))
+                                .frame(width: 32, height: 32)
+                                .background(AppTheme.successSoft, in: Circle())
+                                .foregroundColor(AppTheme.success)
                         }
                         .accessibilityLabel("Mark followed up")
                     }
@@ -633,8 +618,8 @@ private struct FollowUpsSection: View {
                 }
                 if due.count > 3 {
                     Text("and \(due.count - 3) more in your tracker")
-                        .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.35))
+                        .font(.caption)
+                        .foregroundColor(AppTheme.textTertiary)
                 }
             }
         }
@@ -673,13 +658,13 @@ private struct NewMatchesSection: View {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(match.title)
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundColor(.white)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundColor(AppTheme.textPrimary)
                                         .lineLimit(2)
                                         .multilineTextAlignment(.leading)
                                     Text(match.company)
-                                        .font(.system(size: 12))
-                                        .foregroundColor(.white.opacity(0.45))
+                                        .font(.footnote)
+                                        .foregroundColor(AppTheme.textSecondary)
                                         .lineLimit(1)
                                 }
                                 Spacer(minLength: 6)
@@ -738,37 +723,31 @@ private struct SkillGapSection: View {
                         VStack(alignment: .leading, spacing: 5) {
                             HStack {
                                 Text(gap.skill)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(.white)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundColor(AppTheme.textPrimary)
                                 Spacer()
                                 Text("in \(gap.count) of \(matches.count) matches")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.white.opacity(0.4))
+                                    .font(.caption)
+                                    .foregroundColor(AppTheme.textSecondary)
                             }
                             GeometryReader { geo in
                                 Capsule()
-                                    .fill(Color.white.opacity(0.06))
+                                    .fill(AppTheme.surfaceMuted)
                                     .overlay(alignment: .leading) {
                                         Capsule()
-                                            .fill(
-                                                LinearGradient(
-                                                    colors: [AppTheme.purple, AppTheme.teal],
-                                                    startPoint: .leading,
-                                                    endPoint: .trailing
-                                                )
-                                            )
+                                            .fill(AppTheme.accent)
                                             .frame(width: geo.size.width * CGFloat(gap.count) / CGFloat(max(maxCount, 1)))
                                     }
                             }
-                            .frame(height: 5)
+                            .frame(height: 6)
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("\(gap.skill) appears in \(gap.count) of your \(matches.count) matches")
                     }
                     if let top = gaps.first {
                         Text("\(top.skill) appears in \(top.count) of your matches. Adding it (if you have it) could raise your scores.")
-                            .font(.system(size: 11))
-                            .foregroundColor(.white.opacity(0.35))
+                            .font(.caption)
+                            .foregroundColor(AppTheme.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 2)
                     }
@@ -813,30 +792,29 @@ private struct RecentActivitySection: View {
     }
 
     private func row(_ item: ActivityItem) -> some View {
-        let color = item.status?.color ?? AppTheme.lavender
         return HStack(spacing: 10) {
             Image(systemName: item.status?.icon ?? "wand.and.stars")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(color)
-                .frame(width: 28, height: 28)
-                .background(color.opacity(0.12))
-                .clipShape(Circle())
+                .font(.caption.weight(.semibold))
+                .foregroundColor(item.status?.color ?? AppTheme.accent)
+                .frame(width: 30, height: 30)
+                .background(item.status?.softColor ?? AppTheme.accentSoft, in: Circle())
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(AppTheme.textPrimary)
+                    .lineLimit(2)
                 if !item.detail.isEmpty {
                     Text(item.detail)
-                        .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.4))
-                        .lineLimit(1)
+                        .font(.caption)
+                        .foregroundColor(AppTheme.textSecondary)
+                        .lineLimit(2)
                 }
             }
             Spacer(minLength: 6)
             Text(TrackerRow.relative(item.date))
-                .font(.system(size: 11))
-                .foregroundColor(.white.opacity(0.3))
+                .font(.caption)
+                .foregroundColor(AppTheme.textTertiary)
         }
         .contentShape(Rectangle())
     }
@@ -857,29 +835,21 @@ struct DashboardCard<Content: View>: View {
                 HStack {
                     if let title {
                         Text(title)
-                            .font(.system(size: 10, weight: .semibold))
-                            .tracking(1.2)
-                            .foregroundColor(.white.opacity(0.3))
+                            .sectionLabelStyle()
                             .accessibilityAddTraits(.isHeader)
                     }
                     Spacer()
                     if let actionTitle {
                         Button(actionTitle, action: onAction)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(AppTheme.lavender)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(AppTheme.accent)
                     }
                 }
             }
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(Color.white.opacity(0.05))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.white.opacity(0.09), lineWidth: 0.5)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .card(padding: 18, cornerRadius: 18)
         .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 }
@@ -896,27 +866,18 @@ struct DashboardButton: View {
             HStack(spacing: 6) {
                 if let icon {
                     Image(systemName: icon)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                 }
                 Text(title)
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .font(.subheadline.weight(.semibold))
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .foregroundColor(.white.opacity(prominent ? 1 : 0.8))
-            .background {
-                if prominent {
-                    LinearGradient(
-                        colors: [AppTheme.purple, AppTheme.teal],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                } else {
-                    Color.white.opacity(0.06)
-                }
-            }
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.1), lineWidth: 0.5))
-            .cornerRadius(14)
+            .padding(.vertical, 13)
+            .foregroundColor(prominent ? AppTheme.onAccent : AppTheme.textPrimary)
+            .background(
+                prominent ? AppTheme.accent : AppTheme.surfaceMuted,
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
         }
         .buttonStyle(.plain)
     }
@@ -926,17 +887,20 @@ struct SkeletonLines: View {
 
     let count: Int
     @State private var shimmer = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(0..<count, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.white.opacity(shimmer ? 0.09 : 0.04))
+                    .fill(AppTheme.surfaceMuted)
+                    .opacity(shimmer ? 0.55 : 1)
                     .frame(height: 14)
                     .frame(maxWidth: index == count - 1 ? 180 : .infinity, alignment: .leading)
             }
         }
         .onAppear {
+            guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { shimmer = true }
         }
         .accessibilityElement(children: .ignore)
@@ -952,11 +916,12 @@ struct EmptyLine: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 14))
-                .foregroundColor(.white.opacity(0.3))
+                .font(.subheadline)
+                .foregroundColor(AppTheme.textTertiary)
+                .accessibilityHidden(true)
             Text(text)
-                .font(.system(size: 13))
-                .foregroundColor(.white.opacity(0.45))
+                .font(.subheadline)
+                .foregroundColor(AppTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -970,14 +935,16 @@ struct RetryLine: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.circle.fill")
-                .foregroundColor(AppTheme.coral)
+                .foregroundColor(AppTheme.danger)
+                .accessibilityHidden(true)
             Text(text)
-                .font(.system(size: 13))
-                .foregroundColor(.white.opacity(0.5))
+                .font(.subheadline)
+                .foregroundColor(AppTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button("Retry", action: retry)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(AppTheme.lavender)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(AppTheme.accent)
         }
     }
 }

@@ -17,6 +17,8 @@ final class OptimizeResumeViewModel: ObservableObject {
         case rewriting
         case done
         case failed(String)
+        /// The job's text lists no requirements: ask the user to paste them
+        case needsRequirements(String)
     }
 
     enum PreviewState: Equatable {
@@ -46,8 +48,20 @@ final class OptimizeResumeViewModel: ObservableObject {
     @Published private(set) var preview: PreviewState = .idle
     /// The user's "Edit what's included" choice; nil = fitted automatically
     @Published private(set) var includeChoice: IncludeChoice?
+    /// Requirements the user pasted from the full posting, when the job's
+    /// own summary had none
+    @Published private(set) var pastedRequirements: String?
 
     let job: Job
+
+    /// What the resume is tailored to: the job's summary, plus anything pasted
+    var jobText: String {
+        guard let pastedRequirements else { return job.description }
+        return job.description + "\n\nRequirements (from the full posting):\n" + pastedRequirements
+    }
+
+    /// The most a user can paste (the server reads this much of a job)
+    static let maxPastedCharacters = 4000
 
     private var task: Task<Void, Never>?
     private var renderTask: Task<Void, Never>?
@@ -98,7 +112,7 @@ final class OptimizeResumeViewModel: ObservableObject {
         switch phase {
         case .idle:
             start(resumeText: resumeText, isConnected: isConnected, account: account)
-        case .analyzing, .rewriting, .done, .failed:
+        case .analyzing, .rewriting, .done, .failed, .needsRequirements:
             return
         }
     }
@@ -121,6 +135,19 @@ final class OptimizeResumeViewModel: ObservableObject {
         start(resumeText: resumeText, isConnected: isConnected, account: account)
     }
 
+    /// Optimizes again with the requirements the user pasted.
+    func useRequirements(
+        _ text: String,
+        resumeText: String?,
+        isConnected: Bool,
+        account: @escaping () async -> APIService.AnalysisAccount?
+    ) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        pastedRequirements = String(trimmed.prefix(Self.maxPastedCharacters))
+        start(resumeText: resumeText, isConnected: isConnected, account: account)
+    }
+
     // MARK: Work
 
     private func start(
@@ -134,7 +161,7 @@ final class OptimizeResumeViewModel: ObservableObject {
             return
         }
 
-        let key = Self.cacheKey(resumeText: resumeText, job: job)
+        let key = Self.cacheKey(resumeText: resumeText, job: job, jobText: jobText)
         cacheKey = key
         if let cached = Self.cache[key] {
             show(cached, isNew: false)
@@ -151,7 +178,7 @@ final class OptimizeResumeViewModel: ObservableObject {
         outcomeIsNew = false
         phase = .analyzing
 
-        let jobDescription = job.description
+        let jobDescription = jobText
         task = Task {
             do {
                 let accountInfo = await account()
@@ -178,6 +205,9 @@ final class OptimizeResumeViewModel: ObservableObject {
                 Telemetry.log(.resumeOptimized(scoreBefore: result.scoreBefore.total, scoreAfter: result.scoreAfter.total))
             } catch is CancellationError {
                 return
+            } catch let missing as JobRequirementsMissingError {
+                guard !Task.isCancelled else { return }
+                phase = .needsRequirements(missing.message)
             } catch {
                 guard !Task.isCancelled else { return }
                 phase = .failed(JobAPIError.from(error).localizedDescription)
@@ -215,7 +245,7 @@ final class OptimizeResumeViewModel: ObservableObject {
         renderTask = Task {
             do {
                 let rendered = try await APIService.shared.renderResume(
-                    resumeJSON: json, keywords: keywords, include: choice, jobDescription: job.description
+                    resumeJSON: json, keywords: keywords, include: choice, jobDescription: jobText
                 )
                 guard !Task.isCancelled else { return }
                 Self.renders[renderKey] = rendered
@@ -241,7 +271,7 @@ final class OptimizeResumeViewModel: ObservableObject {
         }
         do {
             let rendered = try await APIService.shared.renderResume(
-                resumeJSON: json, keywords: outcome.keywords.map(\.name), include: choice, jobDescription: job.description
+                resumeJSON: json, keywords: outcome.keywords.map(\.name), include: choice, jobDescription: jobText
             )
             Self.renders[renderKey] = rendered
             includeChoice = choice
@@ -365,7 +395,7 @@ final class OptimizeResumeViewModel: ObservableObject {
         return items.count > limit ? "\(shown) and \(items.count - limit) more" : shown
     }
 
-    private static func cacheKey(resumeText: String, job: Job) -> String {
-        "\(job.id.uuidString)|\(resumeText.count)|\(resumeText.hashValue)|\(job.description.hashValue)"
+    private static func cacheKey(resumeText: String, job: Job, jobText: String) -> String {
+        "\(job.id.uuidString)|\(resumeText.count)|\(resumeText.hashValue)|\(jobText.hashValue)"
     }
 }

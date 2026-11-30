@@ -28,6 +28,7 @@ struct OptimizeResumeView: View {
     @State private var showsDetails = false
     @State private var showsFullScreen = false
     @State private var showsEditSheet = false
+    @State private var showsPasteSheet = false
     /// Drives the staggered entrance once content is ready
     @State private var revealed = false
 
@@ -58,16 +59,10 @@ struct OptimizeResumeView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(AppTheme.base, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text("OPTIMIZE RESUME")
-                    .font(.caption2.weight(.semibold))
-                    .tracking(1.5)
-                    .foregroundColor(.white.opacity(0.35))
-            }
-        }
+        .toolbarBackground(AppTheme.background, for: .navigationBar)
+        // A plain title, drawn by iOS: a SwiftUI title view in the bar could be built
+        // without the app's environment objects during a push and crash
+        .navigationTitle("Optimize Resume")
         .onAppear {
             viewModel.onAppear(resumeText: resumeManager.resumeText, isConnected: network.isConnected, account: accountInfo)
             if viewModel.analysis != nil { revealed = true }
@@ -108,6 +103,13 @@ struct OptimizeResumeView: View {
                 FullScreenPDF(pdf: pdf)
             }
         }
+        .sheet(isPresented: $showsPasteSheet) {
+            PasteRequirementsSheet { text in
+                viewModel.useRequirements(
+                    text, resumeText: resumeManager.resumeText, isConnected: network.isConnected, account: accountInfo
+                )
+            }
+        }
         .sheet(isPresented: $showsEditSheet) {
             if let outline = viewModel.outline, let layout = viewModel.rendered?.layout {
                 EditIncludedSheet(model: viewModel, outline: outline, layout: layout)
@@ -123,12 +125,12 @@ private extension OptimizeResumeView {
     var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(job.title)
-                .font(.system(.title2, design: .rounded, weight: .black))
-                .foregroundColor(.white)
+                .font(.title2.bold())
+                .foregroundColor(AppTheme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(job.company.isEmpty ? "Tailoring your resume to this job" : "Tailoring your resume for \(job.company)")
-                .font(.footnote)
-                .foregroundColor(.white.opacity(0.45))
+                .font(.subheadline)
+                .foregroundColor(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
@@ -174,6 +176,8 @@ private extension OptimizeResumeView {
                 .entrance(3, visible: revealed)
             }
 
+        } else if case .needsRequirements(let message) = viewModel.phase {
+            RequirementsMissingCard(job: job, message: message, onPaste: { showsPasteSheet = true })
         } else if case .failed(let message) = viewModel.phase {
             OptimizeErrorCard(message: message, retry: retry)
         } else {
@@ -189,7 +193,7 @@ private extension OptimizeResumeView {
                 if !outcome.message.isEmpty {
                     Text(outcome.message)
                         .font(.footnote)
-                        .foregroundColor(.white.opacity(0.65))
+                        .foregroundColor(AppTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -209,22 +213,23 @@ private extension OptimizeResumeView {
             if outcome.bullets.isEmpty {
                 Text("Your bullets are already as strong as we can honestly make them for this job. Nothing was changed.")
                     .font(.footnote)
-                    .foregroundColor(.white.opacity(0.6))
+                    .foregroundColor(AppTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .leading, spacing: 18) {
                     if outcome.bullets.contains(where: \.hasPlaceholder) {
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: "pencil.and.list.clipboard")
-                                .foregroundColor(AppTheme.amber)
+                                .foregroundColor(AppTheme.warning)
                                 .font(.footnote)
+                                .accessibilityHidden(true)
                             Text("Replace each [X] with your real number, or delete that part if you don't have one. We never make up results.")
-                                .font(.caption)
-                                .foregroundColor(.white.opacity(0.7))
+                                .font(.footnote)
+                                .foregroundColor(AppTheme.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(10)
-                        .background(AppTheme.amber.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(AppTheme.warningSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
 
                     ForEach(outcome.bullets) { bullet in
@@ -241,8 +246,8 @@ private extension OptimizeResumeView {
         VStack(spacing: 8) {
             if let downloadErrorMessage {
                 Text(downloadErrorMessage)
-                    .font(.caption)
-                    .foregroundColor(AppTheme.coral)
+                    .font(.footnote)
+                    .foregroundColor(AppTheme.danger)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -251,7 +256,7 @@ private extension OptimizeResumeView {
                 Button(action: downloadResume) {
                     HStack(spacing: 8) {
                         if viewModel.preview == .loading {
-                            ProgressView().tint(.white)
+                            ProgressView().tint(AppTheme.onAccent)
                         } else {
                             Image(systemName: "arrow.down.doc.fill")
                         }
@@ -259,11 +264,10 @@ private extension OptimizeResumeView {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .foregroundColor(.white)
-                    .background(AppTheme.brandGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .shadow(color: AppTheme.purple.opacity(0.4), radius: 10, y: 4)
+                    .foregroundColor(AppTheme.onAccent)
+                    .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .disabled(viewModel.preview == .loading)
                 .accessibilityLabel("Download resume")
@@ -275,13 +279,13 @@ private extension OptimizeResumeView {
                             .lineLimit(1)
                         Image(systemName: "arrow.up.right")
                     }
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .foregroundColor(.white.opacity(0.9))
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .foregroundColor(AppTheme.textPrimary)
+                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(Color.white.opacity(0.14), lineWidth: 0.6)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(AppTheme.border, lineWidth: 1)
                     )
                 }
             }
@@ -291,10 +295,9 @@ private extension OptimizeResumeView {
         .padding(.bottom, 8)
         .background(
             Rectangle()
-                .fill(AppTheme.base.opacity(0.55))
-                .background(.ultraThinMaterial)
+                .fill(AppTheme.background)
                 .overlay(alignment: .top) {
-                    Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5)
+                    Rectangle().fill(AppTheme.border).frame(height: 0.5)
                 }
                 .ignoresSafeArea(edges: .bottom)
         )

@@ -14,6 +14,8 @@ struct TrackerDetailView: View {
     @State private var events: [ApplicationEventRecord]?
     @State private var confirmRemove: Job?
     @FocusState private var notesFocused: Bool
+    /// Status buttons: two per row normally, one per row at the largest text sizes
+    @ScaledMetric(relativeTo: .subheadline) private var statusMinWidth: CGFloat = 110
 
     private var item: TrackedApplication? { tracker.item(for: jobId) }
 
@@ -48,15 +50,11 @@ struct TrackerDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(AppTheme.base, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbarBackground(AppTheme.background, for: .navigationBar)
+        // A plain title, drawn by iOS: a SwiftUI title view in the bar could be built
+        // without the app's environment objects during a push and crash
+        .navigationTitle("Application")
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text("APPLICATION")
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(1.5)
-                    .foregroundColor(.white.opacity(0.35))
-            }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("Done") { notesFocused = false }
@@ -85,8 +83,8 @@ struct TrackerDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
                 Text(item.snapshot.title)
-                    .font(.system(size: 20, weight: .black, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(.title3.bold())
+                    .foregroundColor(AppTheme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 if let score = item.snapshot.matchScore {
@@ -95,20 +93,21 @@ struct TrackerDetailView: View {
             }
 
             Text(item.snapshot.company)
-                .font(.system(size: 14))
-                .foregroundColor(.white.opacity(0.5))
+                .font(.subheadline)
+                .foregroundColor(AppTheme.textSecondary)
 
             if !item.snapshot.location.isEmpty {
                 Text(item.snapshot.location)
-                    .font(.system(size: 12))
-                    .foregroundColor(.white.opacity(0.3))
+                    .font(.footnote)
+                    .foregroundColor(AppTheme.textTertiary)
             }
 
-            HStack(spacing: 8) {
+            ChipFlowLayout(spacing: 8) {
                 StatusBadge(status: item.status)
                 Text(datesText(item))
-                    .font(.system(size: 11))
-                    .foregroundColor(.white.opacity(0.35))
+                    .font(.caption)
+                    .foregroundColor(AppTheme.textSecondary)
+                    .padding(.vertical, 4)
             }
             .padding(.top, 6)
         }
@@ -129,7 +128,7 @@ struct TrackerDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             sectionTitle("STATUS")
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: statusMinWidth), spacing: 8)], spacing: 8) {
                 ForEach(ApplicationStatus.allCases, id: \.self) { status in
                     let isSelected = status == item.status
                     Button {
@@ -141,19 +140,19 @@ struct TrackerDetailView: View {
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: status.icon)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.caption.weight(.semibold))
                             Text(status.title)
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .foregroundColor(isSelected ? .white : status.color.opacity(0.85))
-                        .background(isSelected ? status.color.opacity(0.35) : status.color.opacity(0.08))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(status.color.opacity(isSelected ? 0.7 : 0.25), lineWidth: isSelected ? 1 : 0.5)
+                        .foregroundColor(isSelected ? AppTheme.onSolid : status.color)
+                        .background(
+                            isSelected ? status.solidColor : status.softColor,
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                         )
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -172,15 +171,16 @@ struct TrackerDetailView: View {
             ZStack(alignment: .topLeading) {
                 if notes.isEmpty {
                     Text("Recruiter name, interview dates, follow-ups…")
-                        .font(.system(size: 14))
-                        .foregroundColor(.white.opacity(0.25))
+                        .font(.subheadline)
+                        .foregroundColor(AppTheme.textTertiary)
                         .padding(.top, 8)
                         .padding(.leading, 5)
                         .allowsHitTesting(false)
                 }
                 TextEditor(text: $notes)
-                    .font(.system(size: 14))
-                    .foregroundColor(.white.opacity(0.85))
+                    .font(.subheadline)
+                    .foregroundColor(AppTheme.textPrimary)
+                    .tint(AppTheme.accent)
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 110)
                     .focused($notesFocused)
@@ -188,8 +188,8 @@ struct TrackerDetailView: View {
             }
 
             Text("Saved automatically")
-                .font(.system(size: 10))
-                .foregroundColor(.white.opacity(0.25))
+                .font(.caption)
+                .foregroundColor(AppTheme.textTertiary)
         }
         .glassCard()
     }
@@ -216,44 +216,27 @@ struct TrackerDetailView: View {
                 }
             } label: {
                 Text("Remove from Tracker")
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 13)
-                    .foregroundColor(AppTheme.coral)
-                    .background(AppTheme.coral.opacity(0.08))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(AppTheme.coral.opacity(0.25), lineWidth: 0.5)
-                    )
-                    .cornerRadius(14)
+                    .foregroundColor(AppTheme.danger)
+                    .background(AppTheme.dangerSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }
     }
 
     private func actionLabel(_ title: String, icon: String, prominent: Bool) -> some View {
-        HStack(spacing: 8) {
-            Spacer()
-            Image(systemName: icon)
-                .font(.system(size: 14))
-            Text(title)
-                .font(.system(size: 15, weight: .bold, design: .rounded))
-            Spacer()
-        }
-        .padding(.vertical, 15)
-        .foregroundColor(.white.opacity(prominent ? 1 : 0.8))
-        .background {
-            if prominent {
-                LinearGradient(
-                    colors: [AppTheme.purple, AppTheme.teal],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            } else {
-                Color.white.opacity(0.06)
-            }
-        }
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.1), lineWidth: 0.5))
-        .cornerRadius(16)
+        Label(title, systemImage: icon)
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 15)
+            .foregroundColor(prominent ? AppTheme.onAccent : AppTheme.textPrimary)
+            .background(prominent ? AppTheme.accent : AppTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(prominent ? .clear : AppTheme.border, lineWidth: 1)
+            )
     }
 
     // MARK: History
@@ -270,12 +253,12 @@ struct TrackerDetailView: View {
                             .fill(event.toStatus.color)
                             .frame(width: 8, height: 8)
                         Text(historyText(event))
-                            .font(.system(size: 13))
-                            .foregroundColor(.white.opacity(0.7))
+                            .font(.subheadline)
+                            .foregroundColor(AppTheme.textPrimary)
                         Spacer()
                         Text(event.changedAt.formatted(.dateTime.day().month(.abbreviated)))
-                            .font(.system(size: 11))
-                            .foregroundColor(.white.opacity(0.3))
+                            .font(.caption)
+                            .foregroundColor(AppTheme.textSecondary)
                     }
                 }
             }
@@ -290,24 +273,17 @@ struct TrackerDetailView: View {
 
     private func sectionTitle(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 10, weight: .semibold))
-            .tracking(1.2)
-            .foregroundColor(.white.opacity(0.3))
+            .sectionLabelStyle()
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
-// MARK: - Glass Card
+// MARK: - Card
 
 private extension View {
     func glassCard() -> some View {
         self
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
-            .background(Color.white.opacity(0.05))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(Color.white.opacity(0.09), lineWidth: 0.5)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .card(padding: 18, cornerRadius: 18)
     }
 }

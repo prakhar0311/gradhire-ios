@@ -34,6 +34,7 @@ enum AnalyticsEvent: Equatable {
     case trackerStatusChanged(newStatus: ApplicationStatus)
     case limitReached(limit: Limit)
     case errorShown(screen: Screen, type: ErrorKind)
+    case themeChanged(theme: Theme)
 
     enum Provider: String { case apple, google, other }
     enum Account: String { case guest, signedIn = "signed_in" }
@@ -49,6 +50,7 @@ enum AnalyticsEvent: Equatable {
         case jobMatching = "job_matching"
         case requests
     }
+    enum Theme: String { case light, dark }
     enum Screen: String {
         case signIn = "sign_in", account, upload, forYou = "for_you", allJobs = "all_jobs", search
         case optimize, savedResumes = "saved_resumes", tracker
@@ -77,6 +79,7 @@ enum AnalyticsEvent: Equatable {
         case .trackerStatusChanged: "tracker_status_changed"
         case .limitReached: "limit_reached"
         case .errorShown: "error_shown"
+        case .themeChanged: "theme_changed"
         }
     }
 
@@ -95,6 +98,7 @@ enum AnalyticsEvent: Equatable {
         case .trackerStatusChanged(let status): ["new_status": status.rawValue]
         case .limitReached(let limit): ["limit": limit.rawValue]
         case .errorShown(let screen, let type): ["screen": screen.rawValue, "error_type": type.rawValue]
+        case .themeChanged(let theme): ["theme": theme.rawValue]
         default: [:]
         }
     }
@@ -156,6 +160,11 @@ enum Telemetry {
         guard isEnabled else { return }
         let parameters = event.parameters
         Analytics.logEvent(event.name, parameters: parameters.isEmpty ? nil : parameters)
+    }
+
+    /// The app crashed the last time it ran (its report is sent automatically).
+    static var crashedLastTime: Bool {
+        isEnabled && Crashlytics.crashlytics().didCrashDuringPreviousExecution()
     }
 
     /// Crash reports carry the signed-in user's Supabase id (never an email

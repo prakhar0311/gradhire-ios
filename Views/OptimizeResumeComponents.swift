@@ -3,14 +3,14 @@ import PDFKit
 
 // MARK: - Optimize Screen Components
 
-// MARK: Glass Card
+// MARK: Card
 
-/// Frosted card with a soft gradient border, used for every section.
+/// The card used for every section.
 struct OptimizeCard<Content: View>: View {
 
     var title: String? = nil
     var icon: String? = nil
-    var tint: Color = AppTheme.lavender
+    var tint: Color = AppTheme.accent
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -19,37 +19,18 @@ struct OptimizeCard<Content: View>: View {
                 HStack(spacing: 7) {
                     if let icon {
                         Image(systemName: icon)
-                            .font(.caption2.weight(.semibold))
+                            .font(.caption.weight(.semibold))
                             .foregroundColor(tint)
                     }
                     Text(title)
-                        .font(.caption2.weight(.semibold))
-                        .tracking(1.3)
-                        .foregroundColor(.white.opacity(0.45))
+                        .sectionLabelStyle()
                 }
                 .accessibilityAddTraits(.isHeader)
             }
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Color.white.opacity(0.05))
-                .background(.ultraThinMaterial.opacity(0.35), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(
-                    LinearGradient(
-                        colors: [Color.white.opacity(0.16), AppTheme.purple.opacity(0.18), Color.white.opacity(0.04)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 0.8
-                )
-        )
-        .shadow(color: Color.black.opacity(0.25), radius: 14, y: 6)
+        .card(padding: 18, cornerRadius: 18)
     }
 }
 
@@ -109,7 +90,7 @@ struct OptimizeProgressCard: View {
     }
 
     var body: some View {
-        OptimizeCard(title: "OPTIMIZING", icon: "sparkles", tint: AppTheme.violet) {
+        OptimizeCard(title: "OPTIMIZING", icon: "sparkles") {
             VStack(alignment: .leading, spacing: 14) {
                 if backend.isWaking {
                     WakingNotice()
@@ -134,20 +115,20 @@ private struct StepRow: View {
         HStack(alignment: .top, spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(state == .done ? AppTheme.teal.opacity(0.2) : Color.white.opacity(0.06))
+                    .fill(state == .done ? AppTheme.successSoft : AppTheme.surfaceMuted)
                     .frame(width: 26, height: 26)
                 switch state {
                 case .done:
                     Image(systemName: "checkmark")
                         .font(.caption2.weight(.bold))
-                        .foregroundColor(AppTheme.teal)
+                        .foregroundColor(AppTheme.success)
                 case .active:
                     ProgressView()
                         .controlSize(.small)
-                        .tint(AppTheme.violet)
+                        .tint(AppTheme.accent)
                 case .pending:
                     Circle()
-                        .fill(Color.white.opacity(0.2))
+                        .fill(AppTheme.textTertiary)
                         .frame(width: 6, height: 6)
                 }
             }
@@ -155,11 +136,11 @@ private struct StepRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title + (state == .active ? "…" : ""))
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                    .foregroundColor(.white.opacity(state == .pending ? 0.35 : 0.9))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(state == .pending ? AppTheme.textTertiary : AppTheme.textPrimary)
                 Text(detail)
                     .font(.caption)
-                    .foregroundColor(.white.opacity(state == .pending ? 0.2 : 0.4))
+                    .foregroundColor(state == .pending ? AppTheme.textTertiary : AppTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -204,19 +185,19 @@ struct ScoreBreakdownView: View {
         return layout {
             Text(title)
                 .font(.footnote)
-                .foregroundColor(.white.opacity(0.55))
+                .foregroundColor(AppTheme.textSecondary)
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             HStack(spacing: 8) {
                 Text(from)
-                    .font(.system(.footnote, design: .rounded, weight: .semibold))
-                    .foregroundColor(.white.opacity(to == nil ? 0.85 : 0.45))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(to == nil ? AppTheme.textPrimary : AppTheme.textTertiary)
                 if let to {
                     Image(systemName: "arrow.right")
                         .font(.caption2.weight(.bold))
-                        .foregroundColor(.white.opacity(0.3))
+                        .foregroundColor(AppTheme.textTertiary)
                     Text(to)
-                        .font(.system(.footnote, design: .rounded, weight: .bold))
-                        .foregroundColor(better ? AppTheme.teal : .white.opacity(0.85))
+                        .font(.footnote.weight(.bold))
+                        .foregroundColor(better ? AppTheme.success : AppTheme.textPrimary)
                 }
             }
             .lineLimit(1)
@@ -241,13 +222,13 @@ struct KeywordsCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(added.isEmpty ? had.count : added.count)")
-                        .font(.system(.title2, design: .rounded, weight: .black))
-                        .foregroundColor(.white)
+                        .font(.title2.bold())
+                        .foregroundColor(AppTheme.textPrimary)
                     Text(added.isEmpty
                          ? "of this job's keywords are already in your resume"
                          : "keyword\(added.count == 1 ? "" : "s") added or strengthened for this job")
                         .font(.footnote)
-                        .foregroundColor(.white.opacity(0.55))
+                        .foregroundColor(AppTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
@@ -274,11 +255,11 @@ struct KeywordsCard: View {
         HStack(spacing: 5) {
             Circle()
                 .fill(filled ? AppTheme.teal : .clear)
-                .overlay(Circle().stroke(AppTheme.teal.opacity(filled ? 1 : 0.6), lineWidth: 1))
+                .overlay(Circle().stroke(filled ? AppTheme.teal : AppTheme.textTertiary, lineWidth: 1))
                 .frame(width: 8, height: 8)
             Text(text)
-                .font(.caption2)
-                .foregroundColor(.white.opacity(0.4))
+                .font(.caption)
+                .foregroundColor(AppTheme.textSecondary)
         }
     }
 }
@@ -296,16 +277,11 @@ private struct KeywordChip: View {
                 .font(.footnote.weight(.semibold))
                 .lineLimit(1)
         }
-        .foregroundColor(isNew ? .white : .white.opacity(0.75))
+        .foregroundColor(isNew ? AppTheme.teal : AppTheme.textSecondary)
         .padding(.horizontal, 11)
-        .padding(.vertical, 8)
-        .background {
-            if isNew {
-                Capsule().fill(AppTheme.teal.opacity(0.32))
-            }
-        }
-        .overlay(Capsule().stroke(AppTheme.teal.opacity(isNew ? 0.85 : 0.35), lineWidth: 1))
-        .shadow(color: isNew ? AppTheme.teal.opacity(0.4) : .clear, radius: 6)
+        .padding(.vertical, 7)
+        .background(isNew ? AppTheme.tealSoft : AppTheme.surface, in: Capsule())
+        .overlay(Capsule().stroke(isNew ? .clear : AppTheme.border, lineWidth: 1))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name), \(isNew ? "added or strengthened" : "already in your resume")")
     }
@@ -324,17 +300,15 @@ struct BulletComparisonCard: View {
         VStack(alignment: .leading, spacing: 10) {
             if !bullet.heading.isEmpty {
                 Text(bullet.heading.uppercased())
-                    .font(.caption2.weight(.semibold))
-                    .tracking(1)
-                    .foregroundColor(.white.opacity(0.3))
-                    .lineLimit(1)
+                    .sectionLabelStyle()
+                    .lineLimit(2)
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                label("BEFORE", color: .white.opacity(0.35))
+                label("BEFORE", color: AppTheme.textTertiary)
                 Text(bullet.original)
                     .font(.footnote)
-                    .foregroundColor(.white.opacity(0.45))
+                    .foregroundColor(AppTheme.textSecondary)
                     .lineLimit(expanded || !isLong ? nil : 3)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -343,24 +317,20 @@ struct BulletComparisonCard: View {
                 label("AFTER", color: AppTheme.teal)
                 Text(WordDiff.highlighted(original: bullet.original, improved: bullet.improved))
                     .font(.subheadline)
-                    .foregroundColor(.white.opacity(0.92))
+                    .foregroundColor(AppTheme.textPrimary)
                     .lineLimit(expanded || !isLong ? nil : 4)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppTheme.teal.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(AppTheme.teal.opacity(0.25), lineWidth: 0.6)
-            )
+            .background(AppTheme.tealSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             if isLong {
                 Button(expanded ? "Show less" : "Show more") {
                     withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
                 }
-                .font(.caption.weight(.semibold))
-                .foregroundColor(AppTheme.lavender)
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(AppTheme.accent)
             }
         }
         .accessibilityElement(children: .combine)
@@ -368,8 +338,8 @@ struct BulletComparisonCard: View {
 
     private func label(_ text: String, color: Color) -> some View {
         Text(text)
-            .font(.caption2.weight(.heavy))
-            .tracking(1.2)
+            .font(.caption2.weight(.bold))
+            .tracking(1)
             .foregroundColor(color)
     }
 }
@@ -391,7 +361,7 @@ enum WordDiff {
         for (index, token) in newTokens.enumerated() {
             var piece = AttributedString(token)
             if token.contains("[") || token.contains("]") {
-                piece.foregroundColor = AppTheme.amber
+                piece.foregroundColor = AppTheme.warning
                 piece.font = .subheadline.weight(.bold)
             } else if !kept.contains(index) {
                 piece.foregroundColor = AppTheme.teal
@@ -442,30 +412,166 @@ struct OptimizeErrorCard: View {
             VStack(spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.title)
-                    .foregroundColor(AppTheme.amber)
+                    .foregroundColor(AppTheme.warning)
+                    .accessibilityHidden(true)
                 Text("Couldn't optimize your resume")
-                    .font(.system(.callout, design: .rounded, weight: .bold))
-                    .foregroundColor(.white)
+                    .font(.headline)
+                    .foregroundColor(AppTheme.textPrimary)
                 Text(message)
-                    .font(.footnote)
-                    .foregroundColor(.white.opacity(0.55))
+                    .font(.subheadline)
+                    .foregroundColor(AppTheme.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(action: retry) {
-                    Text("Try again")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 28)
-                        .padding(.vertical, 11)
-                        .background(AppTheme.purple.opacity(0.3), in: Capsule())
-                        .overlay(Capsule().stroke(AppTheme.purple.opacity(0.5), lineWidth: 0.6))
-                        .foregroundColor(.white)
-                }
+                Button("Try again", action: retry)
+                    .buttonStyle(SecondaryButtonStyle())
             }
             .frame(maxWidth: .infinity)
         }
     }
 }
 
+
+// MARK: Requirements Missing
+
+/// The job's summary lists no requirements: look at the full posting and
+/// paste them, instead of a retry that can't help.
+struct RequirementsMissingCard: View {
+    let job: Job
+    let message: String
+    let onPaste: () -> Void
+
+    @State private var postingURL: URL?
+
+    var body: some View {
+        OptimizeCard {
+            VStack(alignment: .leading, spacing: 14) {
+                Image(systemName: "doc.text.magnifyingglass")
+                    .font(.title2.weight(.semibold))
+                    .foregroundColor(AppTheme.accent)
+                    .frame(width: 52, height: 52)
+                    .background(AppTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityHidden(true)
+
+                Text("Add the job's requirements")
+                    .font(.title3.bold())
+                    .foregroundColor(AppTheme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundColor(AppTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text("Open the full posting, copy the skills and qualifications it asks for, and paste them here.")
+                    .font(.subheadline)
+                    .foregroundColor(AppTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Button(action: onPaste) {
+                    Label("Paste requirements", systemImage: "doc.on.clipboard")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .padding(.top, 4)
+
+                if let url = ApplyLinkButton<Text>.applyURL(job.applyURL) {
+                    Button {
+                        postingURL = url
+                    } label: {
+                        Label("View full posting", systemImage: "safari")
+                    }
+                    .buttonStyle(SecondaryButtonStyle(fullWidth: true))
+                }
+            }
+        }
+        .sheet(item: $postingURL) { url in
+            SafariView(url: url)
+        }
+    }
+}
+
+/// Paste the requirements from the full posting.
+struct PasteRequirementsSheet: View {
+    let onSubmit: (String) -> Void
+
+    @State private var text = ""
+    @FocusState private var focused: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AppBackground()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Paste the skills, tools and qualifications from the job posting. Your resume is tailored to these.")
+                            .font(.subheadline)
+                            .foregroundColor(AppTheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        ZStack(alignment: .topLeading) {
+                            if text.isEmpty {
+                                Text("e.g. Python, SQL, data structures, B.Tech in CS (2025/2026)…")
+                                    .font(.body)
+                                    .foregroundColor(AppTheme.textTertiary)
+                                    .padding(.top, 8)
+                                    .padding(.leading, 5)
+                                    .allowsHitTesting(false)
+                            }
+                            TextEditor(text: $text)
+                                .font(.body)
+                                .foregroundColor(AppTheme.textPrimary)
+                                .tint(AppTheme.accent)
+                                .scrollContentBackground(.hidden)
+                                .frame(minHeight: 200)
+                                .focused($focused)
+                                .accessibilityLabel("Job requirements")
+                                .onChange(of: text) { _, newValue in
+                                    if newValue.count > OptimizeResumeViewModel.maxPastedCharacters {
+                                        text = String(newValue.prefix(OptimizeResumeViewModel.maxPastedCharacters))
+                                    }
+                                }
+                        }
+                        .card(padding: 12, cornerRadius: 14)
+
+                        HStack {
+                            PasteButton(payloadType: String.self) { strings in
+                                if let pasted = strings.first { text = pasted }
+                            }
+                            .tint(AppTheme.accent)
+                            Spacer()
+                            Text("\(text.count)/\(OptimizeResumeViewModel.maxPastedCharacters)")
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundColor(AppTheme.textSecondary)
+                        }
+
+                        Button("Optimize with these requirements") {
+                            onSubmit(trimmed)
+                            dismiss()
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(trimmed.count < 20)
+                        .opacity(trimmed.count < 20 ? 0.5 : 1)
+                    }
+                    .padding(16)
+                }
+                .scrollDismissesKeyboard(.interactively)
+            }
+            .navigationTitle("Job requirements")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(AppTheme.background, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .foregroundColor(AppTheme.accent)
+                }
+            }
+            .onAppear { focused = true }
+        }
+    }
+}
 
 // MARK: Compact Score Header
 
@@ -504,39 +610,37 @@ struct CompactScoreHeader: View {
                     size: min(ringSize, 120),
                     lineWidth: 8,
                     from: after == nil ? nil : before.total,
-                    glows: true,
                     onReveal: after == nil ? nil : onReveal
                 )
                 .id(after == nil ? "before" : "after")
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(after == nil ? "DETAILED SCORE" : "DETAILED SCORE FOR THIS JOB")
-                        .font(.caption2.weight(.semibold))
-                        .tracking(1.2)
-                        .foregroundColor(.white.opacity(0.45))
+                        .sectionLabelStyle()
                     if after != nil {
                         scoreRowLayout {
                             Text("\(before.total) → \(after?.total ?? before.total)")
-                                .font(.system(.title3, design: .rounded, weight: .black))
-                                .foregroundColor(.white)
+                                .font(.title2.bold())
+                                .monospacedDigit()
+                                .foregroundColor(AppTheme.textPrimary)
                                 .fixedSize()
                             deltaBadge
                         }
                         if let after {
                             Text("Keyword match \(before.breakdown.keywordEvidence)% → \(after.breakdown.keywordEvidence)%")
-                                .font(.system(.footnote, design: .rounded, weight: .semibold))
-                                .foregroundColor(after.breakdown.keywordEvidence > before.breakdown.keywordEvidence ? AppTheme.teal : .white.opacity(0.6))
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(after.breakdown.keywordEvidence > before.breakdown.keywordEvidence ? AppTheme.success : AppTheme.textSecondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         Text(celebration)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .font(.caption.weight(delta >= 5 ? .semibold : .regular))
-                            .foregroundColor(delta >= 5 ? .white.opacity(0.85) : .white.opacity(0.45))
+                            .font(.footnote.weight(delta >= 5 ? .semibold : .regular))
+                            .foregroundColor(delta >= 5 ? AppTheme.textPrimary : AppTheme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         Text("Rewriting your bullets…")
                             .font(.footnote)
-                            .foregroundColor(.white.opacity(0.55))
+                            .foregroundColor(AppTheme.textSecondary)
                     }
                 }
                 Spacer(minLength: 0)
@@ -557,12 +661,11 @@ struct CompactScoreHeader: View {
     private var deltaBadge: some View {
         let text = delta > 0 ? "+\(delta)" : delta == 0 ? "No change" : "\(delta)"
         return Text(text)
-            .font(.system(.footnote, design: .rounded, weight: .heavy))
-            .foregroundColor(delta > 0 ? AppTheme.base : .white)
+            .font(.footnote.weight(.bold))
+            .foregroundColor(delta > 0 ? AppTheme.success : AppTheme.textSecondary)
             .padding(.horizontal, 9)
             .padding(.vertical, 3)
-            .background((delta > 0 ? AppTheme.teal : AppTheme.lavender.opacity(0.25)), in: Capsule())
-            .shadow(color: delta > 0 ? AppTheme.teal.opacity(0.6) : .clear, radius: 8)
+            .background(delta > 0 ? AppTheme.successSoft : AppTheme.surfaceMuted, in: Capsule())
             .fixedSize()
             .accessibilityLabel(delta > 0 ? "Up \(delta) points" : delta == 0 ? "No change" : "Down \(-delta) points")
     }
@@ -579,7 +682,7 @@ struct ResumePreviewCard: View {
     let onRetry: () -> Void
 
     var body: some View {
-        OptimizeCard(title: "YOUR TAILORED RESUME", icon: "doc.richtext", tint: AppTheme.lavender) {
+        OptimizeCard(title: "YOUR TAILORED RESUME", icon: "doc.richtext") {
             VStack(alignment: .leading, spacing: 12) {
                 switch state {
                 case .idle, .loading:
@@ -587,13 +690,12 @@ struct ResumePreviewCard: View {
                 case .failed(let message):
                     VStack(spacing: 10) {
                         Text(message)
-                            .font(.footnote)
-                            .foregroundColor(.white.opacity(0.6))
+                            .font(.subheadline)
+                            .foregroundColor(AppTheme.textSecondary)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                         Button("Try again", action: onRetry)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(AppTheme.lavender)
+                            .buttonStyle(SecondaryButtonStyle())
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
@@ -602,11 +704,11 @@ struct ResumePreviewCard: View {
                         PDFPagesView(pdf: rendered.pdf)
                             .overlay(alignment: .bottomTrailing) {
                                 Label("Tap to enlarge", systemImage: "arrow.up.left.and.arrow.down.right")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundColor(.white)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundColor(AppTheme.onPaperBadge)
                                     .padding(.horizontal, 9)
                                     .padding(.vertical, 6)
-                                    .background(.black.opacity(0.55), in: Capsule())
+                                    .background(AppTheme.paperBadge, in: Capsule())
                                     .padding(10)
                                     .accessibilityHidden(true)
                             }
@@ -632,16 +734,16 @@ struct ResumePreviewCard: View {
 
     private func pageInfo(_ rendered: RenderedResume) -> some View {
         Text("1 page · \(Self.points(rendered.layout.fontSize)) pt text")
-            .font(.caption)
-            .foregroundColor(.white.opacity(0.45))
+            .font(.footnote)
+            .foregroundColor(AppTheme.textSecondary)
     }
 
     private var editButton: some View {
-                        Button(action: onEdit) {
-                            Label("Edit what's included", systemImage: "slider.horizontal.3")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundColor(AppTheme.lavender)
-                        }
+        Button(action: onEdit) {
+            Label("Edit what's included", systemImage: "slider.horizontal.3")
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(AppTheme.accent)
+        }
     }
 
     private static func points(_ size: Double) -> String {
@@ -667,15 +769,21 @@ struct PDFPagesView: View {
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
+                    // White paper in both themes (the PDF itself is black on white)
+                    .background(AppTheme.paper)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .shadow(color: AppTheme.purple.opacity(0.35), radius: 16, y: 6)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(AppTheme.border, lineWidth: 1)
+                    )
+                    .shadow(color: AppTheme.shadow, radius: 10, y: 3)
                     .overlay(alignment: .topTrailing) {
                         if pages.count > 1 {
                             Text("Page \(index + 1) of \(pages.count)")
                                 .font(.caption2.weight(.semibold))
                                 .padding(6)
-                                .background(.black.opacity(0.5), in: Capsule())
-                                .foregroundColor(.white)
+                                .background(AppTheme.paperBadge, in: Capsule())
+                                .foregroundColor(AppTheme.onPaperBadge)
                                 .padding(8)
                         }
                     }
@@ -707,15 +815,23 @@ private struct PaperSkeleton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // A blank white page, like the PDF it stands in for, in both themes
         RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(Color.white.opacity(shimmer ? 0.12 : 0.07))
+            .fill(AppTheme.paper)
+            .opacity(shimmer ? 0.75 : 1)
             .aspectRatio(595.0 / 842.0, contentMode: .fit)
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .stroke(AppTheme.border, lineWidth: 1)
+            )
             .overlay {
                 VStack(spacing: 8) {
-                    ProgressView().tint(AppTheme.violet)
+                    ProgressView().tint(AppTheme.paperText)
                     Text(backend.isWaking ? "Getting things ready…" : "Preparing your one-page PDF…")
                         .font(.footnote)
-                        .foregroundColor(.white.opacity(0.5))
+                        .foregroundColor(AppTheme.paperText)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
                 }
             }
             .onAppear {
@@ -735,15 +851,14 @@ struct FullScreenPDF: View {
         NavigationStack {
             PDFKitView(pdf: pdf)
                 .ignoresSafeArea(edges: .bottom)
-                .background(AppTheme.base)
+                .background(AppTheme.background)
                 .navigationTitle("Resume preview")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(AppTheme.base, for: .navigationBar)
-                .toolbarColorScheme(.dark, for: .navigationBar)
+                .toolbarBackground(AppTheme.background, for: .navigationBar)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
-                            .foregroundColor(AppTheme.lavender)
+                            .foregroundColor(AppTheme.accent)
                     }
                 }
         }
@@ -760,7 +875,7 @@ struct PDFKitView: UIViewRepresentable {
         view.autoScales = true
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
-        view.backgroundColor = UIColor(AppTheme.base)
+        view.backgroundColor = UIColor(AppTheme.background)
         view.minScaleFactor = view.scaleFactorForSizeToFit
         view.maxScaleFactor = 5
         return view
@@ -784,12 +899,12 @@ struct ChangeSummaryCard: View {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: line.icon)
                             .font(.footnote.weight(.semibold))
-                            .foregroundColor(line.tone == .attention ? AppTheme.amber : AppTheme.teal)
+                            .foregroundColor(line.tone == .attention ? AppTheme.warning : AppTheme.teal)
                             .frame(width: 18)
                             .accessibilityHidden(true)
                         Text(line.text)
                             .font(.subheadline.weight(line.tone == .attention ? .semibold : .regular))
-                            .foregroundColor(.white.opacity(line.tone == .attention ? 0.95 : 0.8))
+                            .foregroundColor(AppTheme.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -819,26 +934,21 @@ struct CollapsibleDetails<Content: View>: View {
             } label: {
                 HStack {
                     Text(isExpanded ? "Hide details" : "See details")
-                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(AppTheme.textPrimary)
                     if !typeSize.isAccessibilitySize {
                         Text("score, keywords, bullets")
                             .font(.caption)
-                            .foregroundColor(.white.opacity(0.4))
+                            .foregroundColor(AppTheme.textSecondary)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 6)
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.bold))
+                        .foregroundColor(AppTheme.textSecondary)
                         .rotationEffect(.degrees(isExpanded ? 180 : 0))
                 }
-                .foregroundColor(.white.opacity(0.9))
-                .padding(.horizontal, 18)
-                .padding(.vertical, 14)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Color.white.opacity(0.1), lineWidth: 0.6)
-                )
+                .card(padding: 16, cornerRadius: 16)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(isExpanded ? "Hide details" : "See details: score, keywords and bullets")
@@ -882,11 +992,11 @@ struct EditIncludedSheet: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Choose what goes on your one-page PDF. Anything you leave out stays in your saved resume.")
                             .font(.footnote)
-                            .foregroundColor(.white.opacity(0.55))
+                            .foregroundColor(AppTheme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
 
                         if !outline.experience.isEmpty {
-                            OptimizeCard(title: "EXPERIENCE", icon: "briefcase.fill", tint: AppTheme.lavender) {
+                            OptimizeCard(title: "EXPERIENCE", icon: "briefcase.fill") {
                                 ForEach(Array(outline.experience.enumerated()), id: \.offset) { index, job in
                                     toggleRow(
                                         title: [job.title, job.company].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "),
@@ -899,7 +1009,7 @@ struct EditIncludedSheet: View {
                         }
 
                         if !outline.projects.isEmpty {
-                            OptimizeCard(title: "PROJECTS", icon: "hammer.fill", tint: AppTheme.lavender) {
+                            OptimizeCard(title: "PROJECTS", icon: "hammer.fill") {
                                 ForEach(Array(outline.projects.enumerated()), id: \.offset) { index, project in
                                     toggleRow(title: project.title ?? "Project", note: project.tech,
                                               isOn: binding(for: index, in: \.projects))
@@ -908,7 +1018,7 @@ struct EditIncludedSheet: View {
                         }
 
                         if available.certifications || available.achievements || available.coursework {
-                            OptimizeCard(title: "OPTIONAL SECTIONS", icon: "list.bullet.rectangle", tint: AppTheme.lavender) {
+                            OptimizeCard(title: "OPTIONAL SECTIONS", icon: "list.bullet.rectangle") {
                                 if available.coursework {
                                     toggleRow(title: "Relevant coursework", note: nil, isOn: $choice.coursework)
                                 }
@@ -924,28 +1034,26 @@ struct EditIncludedSheet: View {
                         if let message {
                             HStack(alignment: .top, spacing: 8) {
                                 Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundColor(AppTheme.amber)
+                                    .foregroundColor(AppTheme.warning)
+                                    .accessibilityHidden(true)
                                 Text(message)
                                     .font(.footnote.weight(.semibold))
-                                    .foregroundColor(.white.opacity(0.85))
+                                    .foregroundColor(AppTheme.textPrimary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .padding(12)
-                            .background(AppTheme.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .background(AppTheme.warningSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
 
                         Button {
                             regenerate()
                         } label: {
                             HStack {
-                                if isWorking { ProgressView().tint(.white) }
+                                if isWorking { ProgressView().tint(AppTheme.onAccent) }
                                 Text(isWorking ? "Regenerating…" : "Regenerate PDF")
                             }
-                            .font(.system(.subheadline, design: .rounded, weight: .bold))
-                            .frame(maxWidth: .infinity, minHeight: 50)
-                            .foregroundColor(.white)
-                            .background(AppTheme.brandGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
+                        .buttonStyle(PrimaryButtonStyle())
                         .disabled(isWorking)
 
                         if !isAutomatic {
@@ -953,8 +1061,8 @@ struct EditIncludedSheet: View {
                                 model.resetIncludes()
                                 dismiss()
                             }
-                            .font(.footnote.weight(.semibold))
-                            .foregroundColor(AppTheme.lavender)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(AppTheme.accent)
                             .frame(maxWidth: .infinity)
                         }
                     }
@@ -963,12 +1071,11 @@ struct EditIncludedSheet: View {
             }
             .navigationTitle("Edit what's included")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(AppTheme.base, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(AppTheme.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
-                        .foregroundColor(AppTheme.lavender)
+                        .foregroundColor(AppTheme.accent)
                 }
             }
         }
@@ -989,15 +1096,15 @@ struct EditIncludedSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title.isEmpty ? "Untitled" : title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(AppTheme.textPrimary)
                 if let note, !note.isEmpty {
                     Text(note)
                         .font(.caption)
-                        .foregroundColor(.white.opacity(0.45))
+                        .foregroundColor(AppTheme.textSecondary)
                 }
             }
         }
-        .tint(AppTheme.teal)
+        .tint(AppTheme.accent)
         .padding(.vertical, 2)
     }
 

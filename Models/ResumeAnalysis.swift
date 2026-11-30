@@ -197,6 +197,15 @@ struct ResumeOverflowError: LocalizedError, Equatable {
     var errorDescription: String? { message }
 }
 
+/// The job's text lists no requirements (Adzuna often only has the company
+/// introduction), so there's nothing to tailor to. Retrying won't help; the
+/// user can paste the requirements from the full posting.
+struct JobRequirementsMissingError: LocalizedError, Equatable {
+    static let code = "job_requirements_missing"
+    let message: String
+    var errorDescription: String? { message }
+}
+
 struct BulletRewrite: Decodable, Equatable, Identifiable {
     let section: String
     let heading: String

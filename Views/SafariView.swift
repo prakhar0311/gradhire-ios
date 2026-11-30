@@ -17,7 +17,7 @@ func makeUIViewController(context: Context) -> SFSafariViewController {
         configuration: config
     )
 
-    controller.preferredControlTintColor = .systemBlue
+    controller.preferredControlTintColor = UIColor(AppTheme.accent)
     controller.dismissButtonStyle = .close
 
     return controller

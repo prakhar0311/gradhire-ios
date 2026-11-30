@@ -8,6 +8,7 @@ struct JobDetailView: View {
     @EnvironmentObject private var tracker: TrackerStore
     @EnvironmentObject private var router: AppRouter
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showFullDescription = false
     @State private var navigateToOptimize = false
     @State private var showUploadAlert = false
@@ -29,13 +30,8 @@ struct JobDetailView: View {
         showFullDescription ? cleanedDescription : shortDescription
     }
 
-    private var scoreColor: Color {
-        switch job.matchScore {
-        case (85...100)?: return AppTheme.teal
-        case (65..<85)?:  return AppTheme.amber
-        default:          return AppTheme.coral
-        }
-    }
+    private var scoreColor: Color { AppTheme.scoreColor(job.matchScore ?? 0) }
+    private var scoreSoftColor: Color { AppTheme.scoreSoftColor(job.matchScore ?? 0) }
 
     private var scoreLabel: String {
         switch job.matchScore {
@@ -65,20 +61,15 @@ struct JobDetailView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { Telemetry.log(.jobDetailViewed) }
-        .toolbarBackground(
-            AppTheme.base,
-            for: .navigationBar
-        )
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbarBackground(AppTheme.background, for: .navigationBar)
+        // A plain title, drawn by iOS: a SwiftUI title view in the bar could be built
+        // without the app's environment objects during a push and crash
+        .navigationTitle("Job Details")
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text("JOB DETAIL")
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(1.5)
-                    .foregroundColor(.white.opacity(0.35))
-            }
             ToolbarItem(placement: .navigationBarTrailing) {
+                // Handed over explicitly: bar items are hosted outside this view
                 TrackJobButton(job: job)
+                    .environmentObject(tracker)
             }
         }
         .navigationDestination(isPresented: $navigateToOptimize) {
@@ -100,45 +91,36 @@ struct JobDetailView: View {
 private extension JobDetailView {
 
     var headerCard: some View {
-        glassCard {
-            VStack(spacing: 16) {
+        detailCard {
+            VStack(alignment: .leading, spacing: 16) {
 
-                HStack(alignment: .top, spacing: 14) {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+                layout {
 
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 17, style: .continuous)
-                            .fill(AppTheme.purple.opacity(0.15))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 17, style: .continuous)
-                                    .stroke(
-                                        AppTheme.purple.opacity(0.3),
-                                        lineWidth: 0.5
-                                    )
-                            )
-                            .frame(width: 56, height: 56)
-
-                        Image(systemName: "building.2.fill")
-                            .font(.system(size: 24))
-                            .foregroundColor(AppTheme.violet)
-                    }
+                    Image(systemName: "building.2.fill")
+                        .font(.title2)
+                        .foregroundColor(AppTheme.accent)
+                        .frame(width: 52, height: 52)
+                        .background(AppTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(job.title)
-                            .font(.system(size: 18, weight: .black, design: .rounded))
-                            .foregroundColor(.white)
-                            .lineLimit(2)
+                            .font(.title3.bold())
+                            .foregroundColor(AppTheme.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
 
                         Text(job.company)
-                            .font(.system(size: 13))
-                            .foregroundColor(.white.opacity(0.45))
+                            .font(.subheadline)
+                            .foregroundColor(AppTheme.textSecondary)
 
                         Text(job.location)
-                            .font(.system(size: 11))
-                            .foregroundColor(.white.opacity(0.25))
+                            .font(.footnote)
+                            .foregroundColor(AppTheme.textTertiary)
                     }
-
-                    Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                     if let matchScore = job.matchScore {
                         DarkMatchRing(score: matchScore)
@@ -146,8 +128,8 @@ private extension JobDetailView {
                 }
 
                 let status = tracker.status(for: job.id)
-                if status != nil || job.experienceLabel != nil || job.postedAgoText != nil {
-                    HStack(spacing: 6) {
+                if status != nil || job.experienceLabel != nil || job.contractLabel != nil || job.postedAgoText != nil {
+                    ChipFlowLayout(spacing: 6) {
                         if let status {
                             StatusBadge(status: status)
                         }
@@ -161,46 +143,40 @@ private extension JobDetailView {
                             DarkTag(text: postedAgo, teal: true)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 // Score pill (only resume-matched jobs have a score)
                 if let matchScore = job.matchScore {
-                    HStack(spacing: 7) {
+                    HStack(alignment: .top, spacing: 7) {
                         Image(systemName: "checkmark.seal.fill")
-                            .font(.system(size: 12))
-                            .foregroundColor(scoreColor)
+                            .font(.footnote)
+                            .accessibilityHidden(true)
 
                         Text("Quick match \(matchScore)% — \(scoreLabel)")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(scoreColor)
+                            .font(.footnote.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .foregroundColor(scoreColor)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(scoreColor.opacity(0.1))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(scoreColor.opacity(0.25), lineWidth: 0.5)
-                    )
-                    .cornerRadius(12)
+                    .background(scoreSoftColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
             }
         }
     }
 
     var descriptionCard: some View {
-        glassCard {
+        detailCard {
             VStack(alignment: .leading, spacing: 12) {
-                sectionLabel(
-                    title: "Job Description",
-                    icon: "doc.text.fill",
-                    iconColor: AppTheme.purple
-                )
+                Label("Job Description", systemImage: "doc.text.fill")
+                    .textCase(.uppercase)
+                    .sectionLabelStyle()
+                    .accessibilityAddTraits(.isHeader)
 
                 Text(displayDescription)
-                    .font(.system(size: 13))
-                    .foregroundColor(.white.opacity(0.45))
+                    .font(.subheadline)
+                    .foregroundColor(AppTheme.textPrimary)
                     .lineSpacing(4)
 
                 if cleanedDescription.count > 350 {
@@ -212,12 +188,11 @@ private extension JobDetailView {
                         HStack {
                             Spacer()
                             Text(showFullDescription ? "Show less" : "Read more")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(AppTheme.violet)
+                                .font(.subheadline.weight(.semibold))
                             Image(systemName: showFullDescription ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundColor(AppTheme.violet)
+                                .font(.caption.weight(.semibold))
                         }
+                        .foregroundColor(AppTheme.accent)
                     }
                 }
             }
@@ -227,27 +202,7 @@ private extension JobDetailView {
     var actionButtons: some View {
         VStack(spacing: 10) {
 
-            // Apply button (opens the browser)
-            ApplyLinkButton(job: job) {
-                HStack {
-                    Spacer()
-                    Image(systemName: "arrow.up.right.square.fill")
-                        .font(.system(size: 15))
-                    Text("Apply / View Posting")
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                    Spacer()
-                }
-                .padding(.vertical, 15)
-                .background(Color.white.opacity(0.06))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(Color.white.opacity(0.1), lineWidth: 0.5)
-                )
-                .foregroundColor(.white.opacity(0.8))
-                .cornerRadius(16)
-            }
-
-            // Optimize button
+            // Optimize: the primary action
             Button {
                 if resumeManager.resumeText == nil || resumeManager.resumeText!.isEmpty {
                     showUploadAlert = true
@@ -255,56 +210,33 @@ private extension JobDetailView {
                     navigateToOptimize = true
                 }
             } label: {
-                HStack {
-                    Spacer()
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 15, weight: .semibold))
-                    Text("Optimize Resume for this Job")
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                    Spacer()
-                }
-                .padding(.vertical, 15)
-                .background(
-                    LinearGradient(
-                        colors: [
-                            AppTheme.purple,
-                            AppTheme.teal
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
+                Label("Optimize Resume for this Job", systemImage: "sparkles")
+                    .multilineTextAlignment(.center)
+            }
+            .buttonStyle(PrimaryButtonStyle())
+
+            // Apply button (opens the browser)
+            ApplyLinkButton(job: job) {
+                Label("Apply / View Posting", systemImage: "arrow.up.right.square")
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 15)
+                    .foregroundColor(AppTheme.textPrimary)
+                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(AppTheme.border, lineWidth: 1)
                     )
-                )
-                .foregroundColor(.white)
-                .cornerRadius(16)
-                .shadow(
-                    color: AppTheme.purple.opacity(0.4),
-                    radius: 16, x: 0, y: 6
-                )
             }
         }
     }
 
     // MARK: Helpers
 
-    @ViewBuilder
-    func glassCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    func detailCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
-            .background(Color.white.opacity(0.05))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(Color.white.opacity(0.09), lineWidth: 0.5)
-            )
-            .cornerRadius(20)
-    }
-
-    func sectionLabel(title: String, icon: String, iconColor: Color) -> some View {
-        Label(title, systemImage: icon)
-            .font(.system(size: 10, weight: .semibold))
-            .tracking(1.2)
-            .foregroundColor(.white.opacity(0.3))
-            .textCase(.uppercase)
+            .card(padding: 18, cornerRadius: 18)
     }
 }
-

@@ -75,22 +75,21 @@ struct WakingNotice: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             ProgressView()
-                .tint(AppTheme.violet)
+                .tint(AppTheme.accent)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Getting things ready…")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.85))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(AppTheme.textPrimary)
                 Text("This can take up to a minute the first time.")
-                    .font(.system(size: 12))
-                    .foregroundColor(.white.opacity(0.5))
+                    .font(.footnote)
+                    .foregroundColor(AppTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.06))
-        .cornerRadius(14)
+        .background(AppTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

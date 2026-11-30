@@ -6,11 +6,33 @@ extension ApplicationStatus {
 
     var color: Color {
         switch self {
-        case .saved:        return AppTheme.lavender
+        case .saved:        return AppTheme.accent
         case .applied:      return AppTheme.teal
-        case .interviewing: return Color(red: 0.35, green: 0.68, blue: 1.0)
-        case .offer:        return AppTheme.amber
-        case .rejected:     return AppTheme.coral
+        case .interviewing: return AppTheme.blue
+        case .offer:        return AppTheme.warning
+        case .rejected:     return AppTheme.danger
+        }
+    }
+
+    /// Behind white text (swipe actions)
+    var solidColor: Color {
+        switch self {
+        case .saved:        return AppTheme.solidAccent
+        case .applied:      return AppTheme.solidTeal
+        case .interviewing: return AppTheme.solidBlue
+        case .offer:        return AppTheme.solidWarning
+        case .rejected:     return AppTheme.solidDanger
+        }
+    }
+
+    /// Badge background; `color` text on it meets AA in both themes
+    var softColor: Color {
+        switch self {
+        case .saved:        return AppTheme.accentSoft
+        case .applied:      return AppTheme.tealSoft
+        case .interviewing: return AppTheme.blueSoft
+        case .offer:        return AppTheme.warningSoft
+        case .rejected:     return AppTheme.dangerSoft
         }
     }
 }
@@ -27,17 +49,16 @@ struct StatusBadge: View {
         HStack(spacing: 4) {
             if showsIcon {
                 Image(systemName: status.icon)
-                    .font(.system(size: 8, weight: .bold))
+                    .font(.caption2.weight(.bold))
+                    .imageScale(.small)
             }
             Text(status.title)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.caption.weight(.semibold))
         }
         .foregroundColor(status.color)
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
-        .background(status.color.opacity(0.12))
-        .overlay(Capsule().stroke(status.color.opacity(0.3), lineWidth: 0.5))
-        .clipShape(Capsule())
+        .background(status.softColor, in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Status: \(status.title)")
     }
@@ -141,9 +162,9 @@ struct TrackJobButton: View {
             confirmation = tracker.bookmarkTapped(job)
         } label: {
             Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .contentTransition(.symbolEffect(.replace))
-                .foregroundColor(isBookmarked ? AppTheme.teal : .white.opacity(0.6))
+                .foregroundColor(isBookmarked ? AppTheme.accent : AppTheme.textSecondary)
         }
         .accessibilityLabel(isBookmarked ? "Remove from saved jobs" : "Save job")
         .bookmarkConfirmationDialog($confirmation)

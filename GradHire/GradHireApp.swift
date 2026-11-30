@@ -78,7 +78,13 @@ struct GradHireApp: App {
                 .environmentObject(session)
                 .task { await APIService.shared.warmUpServer() }
                 .task { await supabase.logConnectionCheck() }
-                .task { await session.start() }
+                .task {
+                    await session.start()
+                    // After a crash: say sorry once; the report is already on its way
+                    if Telemetry.crashedLastTime {
+                        session.notice = "Sorry, GradHire closed unexpectedly last time. We've been sent a report so we can fix it."
+                    }
+                }
                 // Google Sign-In returns to the app through its URL scheme
                 .onOpenURL { url in GoogleSignInHelper.handle(url) }
                 .onChange(of: scenePhase, initial: true) { _, phase in

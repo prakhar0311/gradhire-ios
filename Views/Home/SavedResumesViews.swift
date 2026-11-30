@@ -35,8 +35,8 @@ struct SavedResumesSection: View {
 
                 if let message = viewModel.errorMessage {
                     Text(message)
-                        .font(.system(size: 12))
-                        .foregroundColor(AppTheme.coral)
+                        .font(.footnote)
+                        .foregroundColor(AppTheme.danger)
                 }
             }
         }
@@ -101,8 +101,8 @@ struct SavedResumesListView: View {
 
                         if let message = viewModel.errorMessage {
                             Text(message)
-                                .font(.system(size: 12))
-                                .foregroundColor(AppTheme.coral)
+                                .font(.footnote)
+                                .foregroundColor(AppTheme.danger)
                                 .padding(.horizontal, 4)
                         }
 
@@ -118,19 +118,15 @@ struct SavedResumesListView: View {
             .refreshable { await resumeManager.reloadAccount() }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(AppTheme.base, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbarBackground(AppTheme.background, for: .navigationBar)
+        // A plain title, drawn by iOS: a SwiftUI title view in the bar could be built
+        // without the app's environment objects during a push and crash
+        .navigationTitle("Saved Resumes")
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text("SAVED RESUMES")
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(1.5)
-                    .foregroundColor(.white.opacity(0.35))
-            }
             if isSheet {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .foregroundColor(AppTheme.lavender)
+                        .foregroundColor(AppTheme.accent)
                 }
             }
         }
@@ -155,8 +151,8 @@ struct SavedResumesUsage: View {
     var body: some View {
         let limits = resumeManager.limits
         Text("\(resumeManager.originalCount) of \(limits.maxOriginals) resumes saved · \(resumeManager.versionCount) of \(limits.maxVersions) tailored versions")
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundColor(resumeManager.isAtOriginalLimit ? AppTheme.amber : .white.opacity(0.4))
+            .font(.caption.weight(.semibold))
+            .foregroundColor(resumeManager.isAtOriginalLimit ? AppTheme.warning : AppTheme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -191,6 +187,8 @@ struct SavedResumeRow: View {
 
     @EnvironmentObject private var resumeManager: ResumeManager
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var isActive: Bool { resume.id == resumeManager.activeResumeId }
     private var isBusy: Bool { viewModel.busyId == resume.id }
 
@@ -202,7 +200,6 @@ struct SavedResumeRow: View {
                 HStack(spacing: 12) {
                     icon
                     details
-                    Spacer(minLength: 4)
                     trailing
                 }
                 .contentShape(Rectangle())
@@ -218,51 +215,51 @@ struct SavedResumeRow: View {
 
     private var icon: some View {
         let size: CGFloat = resume.isVersion ? 30 : 36
-        let color = resume.isVersion ? AppTheme.violet : AppTheme.teal
-        return ZStack {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(color.opacity(0.15))
-                .frame(width: size, height: size)
-            Image(systemName: resume.isVersion ? "wand.and.stars" : "doc.text.fill")
-                .font(.system(size: resume.isVersion ? 12 : 15))
-                .foregroundColor(color)
-        }
-        .accessibilityHidden(true)
+        return Image(systemName: resume.isVersion ? "wand.and.stars" : "doc.text.fill")
+            .font(resume.isVersion ? .footnote : .subheadline)
+            .foregroundColor(resume.isVersion ? AppTheme.accent : AppTheme.teal)
+            .frame(width: size, height: size)
+            .background(
+                resume.isVersion ? AppTheme.accentSoft : AppTheme.tealSoft,
+                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+            )
+            .accessibilityHidden(true)
     }
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                Text(resume.displayTitle)
-                    .font(.system(size: resume.isVersion ? 13 : 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+            Text(resume.displayTitle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(AppTheme.textPrimary)
+                .lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
+            ChipFlowLayout(spacing: 6) {
+                Text("\(resume.typeLabel) · \(resume.createdAt.formatted(.dateTime.day().month(.abbreviated).year()))")
+                    .font(.caption)
+                    .foregroundColor(AppTheme.textSecondary)
                 if isActive {
                     Text("ACTIVE")
-                        .font(.system(size: 9, weight: .heavy))
-                        .tracking(0.8)
-                        .foregroundColor(AppTheme.base)
+                        .font(.caption2.weight(.bold))
+                        .tracking(0.5)
+                        .foregroundColor(AppTheme.success)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(AppTheme.teal, in: Capsule())
+                        .background(AppTheme.successSoft, in: Capsule())
+                        .fixedSize()
                         .accessibilityLabel("Active, used for matching")
                 }
             }
-            Text("\(resume.typeLabel) · \(resume.createdAt.formatted(.dateTime.day().month(.abbreviated).year()))")
-                .font(.system(size: 11))
-                .foregroundColor(.white.opacity(0.4))
-                .lineLimit(1)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .layoutPriority(1)
     }
 
     @ViewBuilder
     private var trailing: some View {
         if isBusy {
             ProgressView()
-                .tint(AppTheme.violet)
+                .tint(AppTheme.accent)
                 .frame(width: 32, height: 32)
-        } else if !resume.isVersion, let score = resume.readinessScore {
+        } else if !resume.isVersion, !typeSize.isAccessibilitySize, let score = resume.readinessScore {
             // Originals only: a tailored version's score is for one job
             DarkMatchRing(score: score, size: 32, lineWidth: 3)
                 .accessibilityLabel("Readiness \(score)")
@@ -302,9 +299,9 @@ struct SavedResumeRow: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 14, weight: .bold))
-                .foregroundColor(.white.opacity(0.5))
-                .frame(width: 36, height: 36)
+                .font(.body.weight(.semibold))
+                .foregroundColor(AppTheme.textSecondary)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .disabled(isBusy)
@@ -379,8 +376,8 @@ private struct ResumeTextPreview: View {
                 AppBackground()
                 ScrollView {
                     Text(preview.text)
-                        .font(.system(size: 14))
-                        .foregroundColor(.white.opacity(0.85))
+                        .font(.subheadline)
+                        .foregroundColor(AppTheme.textPrimary)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(20)
@@ -388,12 +385,11 @@ private struct ResumeTextPreview: View {
             }
             .navigationTitle(preview.title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(AppTheme.base, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(AppTheme.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .foregroundColor(AppTheme.lavender)
+                        .foregroundColor(AppTheme.accent)
                 }
             }
         }
@@ -422,27 +418,24 @@ struct ResumeLimitSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.base.ignoresSafeArea()
+            AppTheme.surface.ignoresSafeArea()
 
             VStack(spacing: 16) {
-                ZStack {
-                    Circle()
-                        .fill(AppTheme.amber.opacity(0.15))
-                        .frame(width: 60, height: 60)
-                    Image(systemName: "tray.full.fill")
-                        .font(.system(size: 24))
-                        .foregroundColor(AppTheme.amber)
-                }
-                .accessibilityHidden(true)
+                Image(systemName: "tray.full.fill")
+                    .font(.title2)
+                    .foregroundColor(AppTheme.warning)
+                    .frame(width: 60, height: 60)
+                    .background(AppTheme.warningSoft, in: Circle())
+                    .accessibilityHidden(true)
 
                 Text("Your saved resumes are full")
-                    .font(.system(size: 20, weight: .black, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(.title3.bold())
+                    .foregroundColor(AppTheme.textPrimary)
                     .multilineTextAlignment(.center)
 
                 Text(message)
-                    .font(.system(size: 14))
-                    .foregroundColor(.white.opacity(0.6))
+                    .font(.subheadline)
+                    .foregroundColor(AppTheme.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -452,8 +445,8 @@ struct ResumeLimitSheet: View {
                 .padding(.top, 4)
 
                 Button("Not now") { dismiss() }
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.6))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(AppTheme.textSecondary)
                     .frame(minHeight: 44)
             }
             .padding(24)

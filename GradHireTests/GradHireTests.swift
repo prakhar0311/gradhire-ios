@@ -354,6 +354,7 @@ struct AnalyticsEventTests {
         .applyTapped(source: .optimizedResume), .applicationMarkedApplied(source: .prompt),
         .trackerStatusChanged(newStatus: .interviewing), .limitReached(limit: .tailoredVersions),
         .errorShown(screen: .forYou, type: .offline),
+        .themeChanged(theme: .dark),
     ]
 
     // Firebase reserves these names and prefixes
@@ -410,6 +411,60 @@ struct AnalyticsEventTests {
         Telemetry.log(.appOpened)
         Telemetry.setUser(UUID())
         Telemetry.setUser(nil)
+    }
+}
+
+// MARK: - Theme
+
+@MainActor
+struct ThemeStoreTests {
+
+    private func defaults() -> UserDefaults {
+        let name = "theme-tests-\(UUID().uuidString)"
+        return UserDefaults(suiteName: name)!
+    }
+
+    @Test func guestsStartInLightEveryLaunch() {
+        let defaults = defaults()
+        let first = ThemeStore(defaults: defaults)
+        first.sessionChanged(to: .welcome)
+        #expect(first.appearance == .light)
+        first.toggle()
+        first.sessionChanged(to: .guest) // Welcome → guest keeps the choice
+        #expect(first.appearance == .dark)
+
+        let relaunch = ThemeStore(defaults: defaults)
+        relaunch.sessionChanged(to: .welcome)
+        #expect(relaunch.appearance == .light)
+    }
+
+    @Test func signedInChoiceIsRestoredOnLaunch() {
+        let defaults = defaults()
+        let first = ThemeStore(defaults: defaults)
+        first.sessionChanged(to: .signedIn)
+        first.toggle()
+        #expect(first.appearance == .dark)
+
+        // Dark from the start (no light flash while the session is read)
+        let relaunch = ThemeStore(defaults: defaults)
+        #expect(relaunch.appearance == .dark)
+        relaunch.sessionChanged(to: .signedIn)
+        #expect(relaunch.appearance == .dark)
+
+        // Signing out goes back to Light and forgets the choice
+        relaunch.sessionChanged(to: .welcome)
+        #expect(relaunch.appearance == .light)
+        #expect(ThemeStore(defaults: defaults).appearance == .light)
+    }
+
+    @Test func guestChoiceCarriesIntoSignIn() {
+        let defaults = defaults()
+        let store = ThemeStore(defaults: defaults)
+        store.sessionChanged(to: .welcome)
+        store.toggle()
+        store.sessionChanged(to: .signedIn)
+        #expect(store.appearance == .dark)
+        #expect(ThemeStore(defaults: defaults).appearance == .dark)
     }
 }
 

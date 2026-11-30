@@ -14,8 +14,8 @@ struct JobsFilterBar: View {
 
             if let resultCount {
                 Text("\(resultCount) \(resultCount == 1 ? "job" : "jobs")")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.45))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(AppTheme.textSecondary)
                     .contentTransition(.numericText())
                     .animation(.easeOut(duration: 0.2), value: resultCount)
             }
@@ -54,43 +54,25 @@ private struct FilterChip: View {
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.caption2.weight(.semibold))
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.footnote.weight(.semibold))
                 .lineLimit(1)
             Image(systemName: "chevron.down")
-                .font(.system(size: 8, weight: .bold))
-                .opacity(0.6)
+                .font(.caption2.weight(.bold))
         }
-        .foregroundColor(isActive ? .white : .white.opacity(0.55))
+        .foregroundColor(isActive ? AppTheme.accent : AppTheme.textSecondary)
         .padding(.horizontal, 11)
         .padding(.vertical, 8)
-        .background {
-            if isActive {
-                LinearGradient(
-                    colors: [
-                        AppTheme.purple.opacity(0.5),
-                        AppTheme.teal.opacity(0.3)
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            } else {
-                Color.white.opacity(0.05)
-            }
-        }
-        .overlay(
-            Capsule()
-                .stroke(Color.white.opacity(isActive ? 0.18 : 0.09), lineWidth: 0.5)
-        )
-        .clipShape(Capsule())
+        .background(isActive ? AppTheme.accentSoft : AppTheme.surface, in: Capsule())
+        .overlay(Capsule().stroke(isActive ? .clear : AppTheme.border, lineWidth: 0.5))
         // Badge dot marks a non-default choice
         .overlay(alignment: .topTrailing) {
             if isActive {
                 Circle()
-                    .fill(AppTheme.teal)
+                    .fill(AppTheme.accent)
                     .frame(width: 7, height: 7)
-                    .overlay(Circle().stroke(AppTheme.base, lineWidth: 1.5))
+                    .overlay(Circle().stroke(AppTheme.background, lineWidth: 1.5))
                     .offset(x: 1, y: -1)
             }
         }

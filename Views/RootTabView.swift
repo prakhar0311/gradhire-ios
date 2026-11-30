@@ -119,8 +119,7 @@ struct RootTabView: View {
                 resumeTab
             }
         }
-        .tint(AppTheme.lavender)
-        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
     }
 
     private var resumeTab: some View {

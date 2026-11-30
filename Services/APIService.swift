@@ -186,9 +186,14 @@ final class APIService {
         guard let http = response as? HTTPURLResponse else { throw JobAPIError.invalidResponse }
         guard (200...299).contains(http.statusCode) else {
             if http.statusCode == 429 { Telemetry.log(.limitReached(limit: .aiUsage)) }
+            let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
+            if http.value(forHTTPHeaderField: "X-Error-Code") == JobRequirementsMissingError.code {
+                throw JobRequirementsMissingError(
+                    message: detail ?? "This job's summary doesn't list its requirements, so there's nothing specific to tailor your resume to."
+                )
+            }
             // The server's own reason (rate limit, "couldn't rewrite reliably", ...)
-            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let detail = json["detail"] as? String {
+            if let detail {
                 throw JobAPIError.server(detail)
             }
             throw JobAPIError.server("Resume analysis failed (error \(http.statusCode)). Please try again.")

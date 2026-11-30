@@ -15,6 +15,7 @@ struct UploadResumeView: View {
     @StateObject private var network = NetworkMonitor.shared
     @State private var showRetry = false
     @StateObject private var backend = BackendStatus.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showAIConsent = false
     @State private var isSaving = false
 
@@ -62,8 +63,7 @@ struct UploadResumeView: View {
                         dataUseNote
                         statusSection
                     }
-                    .padding(18)
-                    .background(glassBackground)
+                    .card(padding: 18, cornerRadius: 18)
 
                     browseAllJobsButton
                     trustBadges
@@ -77,8 +77,10 @@ struct UploadResumeView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                ThemeToggleButton()
+            }
             ToolbarItem(placement: .navigationBarTrailing) {
                 AccountButton()
             }
@@ -106,30 +108,20 @@ struct UploadResumeView: View {
         }
     }
 
-    private var glassBackground: some View {
-        RoundedRectangle(cornerRadius: 22, style: .continuous)
-            .fill(Color.black.opacity(0.28))
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(Color.white.opacity(0.1), lineWidth: 0.5)
-            )
-    }
-
     // MARK: - Hero
 
     private var hero: some View {
         VStack(spacing: 12) {
             AppLogo(size: 60)
             Text("GradHire")
-                .font(.system(size: titleSize, weight: .black, design: .rounded))
-                .foregroundColor(.white)
+                .font(.system(size: titleSize, weight: .bold))
+                .foregroundColor(AppTheme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Text(resumeManager.hasResume
                  ? "Upload a new resume any time to refresh your matches"
                  : "Upload your resume to find fresher jobs that match it")
                 .font(.system(size: bodySize))
-                .foregroundColor(.white.opacity(0.7))
+                .foregroundColor(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -144,35 +136,34 @@ struct UploadResumeView: View {
             ? "For this session only"
             : "Active · saved to your account"
 
-        return HStack(spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(AppTheme.teal.opacity(0.15))
-                    .frame(width: 44, height: 44)
-                Image(systemName: "doc.text.fill")
-                    .font(.system(size: 18))
-                    .foregroundColor(AppTheme.teal)
-            }
-            .accessibilityHidden(true)
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
+            Image(systemName: "doc.text.fill")
+                .font(.title3)
+                .foregroundColor(AppTheme.teal)
+                .frame(width: 44, height: 44)
+                .background(AppTheme.tealSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(resumeManager.fileName ?? "Your resume")
                     .font(.system(size: bodySize, weight: .semibold))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                    .foregroundColor(AppTheme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(status)
                     .font(.system(size: noteSize))
-                    .foregroundColor(.white.opacity(0.55))
+                    .foregroundColor(AppTheme.textSecondary)
             }
-            Spacer(minLength: 8)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
 
             Button("See matches") { showMatches() }
                 .font(.system(size: noteSize + 1, weight: .semibold))
-                .foregroundColor(AppTheme.lavender)
+                .foregroundColor(AppTheme.accent)
         }
-        .padding(16)
-        .background(glassBackground)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 16, cornerRadius: 18)
         .accessibilityElement(children: .combine)
     }
 
@@ -210,9 +201,7 @@ struct UploadResumeView: View {
         VStack(alignment: .leading, spacing: 10) {
 
             Text("SELECT COUNTRY")
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(1.2)
-                .foregroundColor(.white.opacity(0.45))
+                .sectionLabelStyle()
 
             HStack(spacing: 12) {
                 ForEach(countries) { country in
@@ -249,15 +238,14 @@ struct UploadResumeView: View {
                 Image(systemName: "arrow.up.doc.fill")
                     .font(.system(size: buttonSize, weight: .semibold))
                 Text(resumeManager.hasResume ? "Upload a New Resume (PDF)" : "Upload Resume (PDF)")
-                    .font(.system(size: buttonSize, weight: .black, design: .rounded))
+                    .font(.system(size: buttonSize, weight: .semibold))
                     .multilineTextAlignment(.center)
             }
-            .padding(.vertical, 18)
+            .padding(.vertical, 16)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 18).fill(AppTheme.brandGradient))
-            .foregroundColor(.white)
-            .shadow(color: AppTheme.purple.opacity(0.4), radius: 16, x: 0, y: 6)
+            .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .foregroundColor(AppTheme.onAccent)
         }
         .disabled(isUploading || isSaving)
     }
@@ -279,8 +267,9 @@ struct UploadResumeView: View {
             }
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
-            .background(glassBackground)
-            .foregroundColor(.white.opacity(0.75))
+            .foregroundColor(AppTheme.textPrimary)
+            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(AppTheme.border, lineWidth: 1))
         }
         .disabled(isUploading || isSaving)
     }
@@ -289,8 +278,8 @@ struct UploadResumeView: View {
 
     private var dataUseNote: some View {
         Text("Your resume is sent to our server and OpenAI to match jobs and suggest improvements.")
-            .font(.system(size: noteSize - 1))
-            .foregroundColor(.white.opacity(0.5))
+            .font(.system(size: noteSize))
+            .foregroundColor(AppTheme.textSecondary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
@@ -306,25 +295,25 @@ struct UploadResumeView: View {
         } else if isUploading || isSaving {
             HStack(spacing: 10) {
                 ProgressView()
-                    .tint(AppTheme.violet)
+                    .tint(AppTheme.accent)
                 Text(isSaving ? "Saving to your account…" : "Analyzing resume...")
                     .font(.system(size: noteSize + 1))
-                    .foregroundColor(.white.opacity(0.7))
+                    .foregroundColor(AppTheme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(14)
             .frame(maxWidth: .infinity)
-            .background(Color.white.opacity(0.06))
-            .cornerRadius(14)
+            .background(AppTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
         } else if let errorMessage {
             VStack(spacing: 10) {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "exclamationmark.circle.fill")
-                        .foregroundColor(AppTheme.coral)
+                        .foregroundColor(AppTheme.danger)
+                        .accessibilityHidden(true)
                     Text(errorMessage)
                         .font(.system(size: noteSize + 1))
-                        .foregroundColor(.white.opacity(0.75))
+                        .foregroundColor(AppTheme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
@@ -334,21 +323,13 @@ struct UploadResumeView: View {
                         showPicker = true
                     } label: {
                         Text("Try Again")
-                            .font(.system(size: noteSize + 1, weight: .semibold))
-                            .padding(.horizontal, 22)
-                            .padding(.vertical, 10)
-                            .background(AppTheme.purple.opacity(0.2))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(AppTheme.purple.opacity(0.4), lineWidth: 0.5))
-                            .foregroundColor(AppTheme.lavender)
-                            .cornerRadius(12)
                     }
+                    .buttonStyle(SecondaryButtonStyle())
                 }
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppTheme.coral.opacity(0.1))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(AppTheme.coral.opacity(0.25), lineWidth: 0.5))
-            .cornerRadius(14)
+            .background(AppTheme.dangerSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 
@@ -365,12 +346,13 @@ struct UploadResumeView: View {
                 VStack(spacing: 4) {
                     Image(systemName: icon)
                         .font(.system(size: noteSize))
+                        .accessibilityHidden(true)
                     Text(label)
-                        .font(.system(size: noteSize - 2))
+                        .font(.system(size: noteSize - 1))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundColor(.white.opacity(0.45))
+                .foregroundColor(AppTheme.textSecondary)
                 .frame(maxWidth: .infinity)
             }
         }
@@ -464,41 +446,24 @@ struct UploadResumeView: View {
         var body: some View {
             Button(action: onTap) {
                 Text(country.label)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 13)
                     .background(backgroundView)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(Color.white.opacity(0.08), lineWidth: 0.5)
-                    )
                     .foregroundColor(foregroundColor)
-                    .cornerRadius(12)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
         }
 
-        private var backgroundView: some View {
-            Group {
-                if isSelected {
-                    LinearGradient(
-                        colors: [
-                            AppTheme.purple.opacity(0.5),
-                            AppTheme.teal.opacity(0.3)
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                } else {
-                    Color.white.opacity(0.05)
-                }
-            }
+        private var backgroundView: Color {
+            isSelected ? AppTheme.accentSoft : AppTheme.surfaceMuted
         }
 
         private var foregroundColor: Color {
             if !country.enabled {
-                return .white.opacity(0.2)
+                return AppTheme.textTertiary
             }
-            return isSelected ? .white : .white.opacity(0.45)
+            return isSelected ? AppTheme.accent : AppTheme.textSecondary
         }
     }
 }
@@ -518,27 +483,17 @@ private struct AIConsentSheet: View {
             VStack(alignment: .leading, spacing: 16) {
 
                 HStack(spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        AppTheme.purple,
-                                        AppTheme.teal
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .frame(width: 40, height: 40)
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundColor(.white)
-                    }
+                    Image(systemName: "sparkles")
+                        .font(.headline)
+                        .foregroundColor(AppTheme.accent)
+                        .frame(width: 40, height: 40)
+                        .background(AppTheme.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .accessibilityHidden(true)
 
                     Text("Before you upload")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
+                        .font(.title3.bold())
+                        .foregroundColor(AppTheme.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
@@ -558,47 +513,31 @@ private struct AIConsentSheet: View {
 
                 Spacer(minLength: 0)
 
-                Button(action: onAgree) {
-                    Text("Agree & Continue")
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 15)
-                        .background(
-                            LinearGradient(
-                                colors: [
-                                    AppTheme.purple,
-                                    AppTheme.teal
-                                ],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .foregroundColor(.white)
-                        .cornerRadius(16)
-                }
+                Button("Agree & Continue", action: onAgree)
+                    .buttonStyle(PrimaryButtonStyle())
 
                 Button(action: onCancel) {
                     Text("Cancel")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.5))
-                        .frame(maxWidth: .infinity)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(AppTheme.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
             .padding(24)
         }
-        .preferredColorScheme(.dark)
     }
 
     private func consentPoint(icon: String, text: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(AppTheme.lavender)
-                .frame(width: 20)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(AppTheme.accent)
+                .frame(width: 22)
                 .padding(.top, 1)
+                .accessibilityHidden(true)
             Text(text)
-                .font(.system(size: 14))
-                .foregroundColor(.white.opacity(0.65))
+                .font(.subheadline)
+                .foregroundColor(AppTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
