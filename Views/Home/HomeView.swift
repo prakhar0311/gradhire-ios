@@ -77,19 +77,26 @@ struct HomeView: View {
 
     @ViewBuilder
     private var dashboardSections: some View {
+        GraceNoticeCard()
         ResumeCardSection(
             readiness: readiness,
             readinessLoading: readinessLoading,
             isSignedIn: isSignedIn
         )
         if isSignedIn {
+            // Premium is only offered once the user has a resume and matches
+            PlanCard(canOffer: resumeManager.hasResume && !matches.isEmpty)
             SavedResumesSection()
         }
         PipelineSection()
         ThisWeekSection(showGoalEditor: $showGoalEditor)
         FollowUpsSection()
         NewMatchesSection(matches: newMatches, totalMatches: matches.count, phase: matchesPhase)
-        SkillGapSection(matches: matches, phase: matchesPhase)
+        SkillGapsContainer(
+            resumeId: resumeManager.accountResumeId(for: auth.user?.id),
+            matchCount: matches.count,
+            phase: matchesPhase
+        )
         RecentActivitySection()
     }
 
@@ -687,22 +694,63 @@ private struct NewMatchesSection: View {
 
 // MARK: - Skill Gaps
 
-private struct SkillGapSection: View {
+/// Premium: skill gaps from the backend (which only serves them to Premium
+/// users). Free users and guests see the feature, locked.
+private struct SkillGapsContainer: View {
 
-    let matches: [DashboardMatch]
+    let resumeId: UUID?
+    let matchCount: Int
     let phase: MatchesPhase
 
-    /// Skills most often missing across the matches (no extra requests).
-    private var gaps: [(skill: String, count: Int)] {
-        var counts: [String: Int] = [:]
-        for match in matches {
-            for skill in Set(match.missingSkills) { counts[skill, default: 0] += 1 }
+    @ObservedObject private var store = SubscriptionStore.shared
+    @State private var insights: SkillGapInsights?
+    @State private var failed = false
+    @State private var attempt = 0
+
+    var body: some View {
+        if store.isPremium {
+            SkillGapSection(insights: insights, phase: effectivePhase)
+                .task(id: "\(resumeId?.uuidString ?? "-")|\(matchCount)|\(attempt)") { await load() }
+        } else {
+            LockedSkillGapCard()
         }
-        return counts
-            .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
-            .prefix(5)
-            .map { (skill: $0.key, count: $0.value) }
     }
+
+    private var effectivePhase: MatchesPhase {
+        guard resumeId != nil else { return phase }
+        if case .loaded = phase {
+            if failed { return .failed { attempt += 1 } }
+            return insights == nil ? .loading : .loaded
+        }
+        return phase
+    }
+
+    private func load() async {
+        guard let resumeId, case .loaded = phase, let token = await store.accessToken() else { return }
+        do {
+            insights = try await APIService.shared.skillGaps(resumeId: resumeId, accessToken: token)
+            failed = false
+        } catch is CancellationError {
+            return
+        } catch let limit as PlanLimitError where limit.code == .premiumRequired {
+            // The plan just ended; show it locked
+            store.refresh()
+        } catch {
+            failed = true
+        }
+    }
+}
+
+private struct SkillGapSection: View {
+
+    let insights: SkillGapInsights?
+    let phase: MatchesPhase
+
+    private var gaps: [(skill: String, count: Int)] {
+        (insights?.gaps ?? []).map { (skill: $0.skill, count: $0.count) }
+    }
+
+    private var matchTotal: Int { insights?.matches ?? 0 }
 
     var body: some View {
         DashboardCard(title: "SKILL GAPS") {
@@ -726,7 +774,7 @@ private struct SkillGapSection: View {
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundColor(AppTheme.textPrimary)
                                 Spacer()
-                                Text("in \(gap.count) of \(matches.count) matches")
+                                Text("in \(gap.count) of \(matchTotal) matches")
                                     .font(.caption)
                                     .foregroundColor(AppTheme.textSecondary)
                             }
@@ -742,7 +790,7 @@ private struct SkillGapSection: View {
                             .frame(height: 6)
                         }
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(gap.skill) appears in \(gap.count) of your \(matches.count) matches")
+                        .accessibilityLabel("\(gap.skill) appears in \(gap.count) of your \(matchTotal) matches")
                     }
                     if let top = gaps.first {
                         Text("\(top.skill) appears in \(top.count) of your matches. Adding it (if you have it) could raise your scores.")

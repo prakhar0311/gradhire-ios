@@ -35,6 +35,15 @@ enum AnalyticsEvent: Equatable {
     case limitReached(limit: Limit)
     case errorShown(screen: Screen, type: ErrorKind)
     case themeChanged(theme: Theme)
+    case paywallViewed(source: PremiumFeature)
+    case paywallDismissed(source: PremiumFeature)
+    case premiumFeatureTapped(feature: PremiumFeature)
+    case purchaseStarted(product: PlanKind)
+    case purchaseCompleted(product: PlanKind)
+    case purchaseCancelled
+    case purchaseFailed
+    case restoreCompleted
+    case gracePeriodStarted
 
     enum Provider: String { case apple, google, other }
     enum Account: String { case guest, signedIn = "signed_in" }
@@ -47,6 +56,9 @@ enum AnalyticsEvent: Equatable {
         case savedResumes = "saved_resumes"
         case tailoredVersions = "tailored_versions"
         case aiUsage = "ai_usage"
+        case optimizations
+        case fairUse = "fair_use"
+        case guestOptimizations = "guest_optimizations"
         case jobMatching = "job_matching"
         case requests
     }
@@ -80,6 +92,15 @@ enum AnalyticsEvent: Equatable {
         case .limitReached: "limit_reached"
         case .errorShown: "error_shown"
         case .themeChanged: "theme_changed"
+        case .paywallViewed: "paywall_viewed"
+        case .paywallDismissed: "paywall_dismissed"
+        case .premiumFeatureTapped: "premium_feature_tapped"
+        case .purchaseStarted: "purchase_started"
+        case .purchaseCompleted: "purchase_completed"
+        case .purchaseCancelled: "purchase_cancelled"
+        case .purchaseFailed: "purchase_failed"
+        case .restoreCompleted: "restore_completed"
+        case .gracePeriodStarted: "grace_period_started"
         }
     }
 
@@ -99,6 +120,11 @@ enum AnalyticsEvent: Equatable {
         case .limitReached(let limit): ["limit": limit.rawValue]
         case .errorShown(let screen, let type): ["screen": screen.rawValue, "error_type": type.rawValue]
         case .themeChanged(let theme): ["theme": theme.rawValue]
+        case .paywallViewed(let source): ["source": source.rawValue]
+        case .paywallDismissed(let source): ["source": source.rawValue]
+        case .premiumFeatureTapped(let feature): ["feature": feature.rawValue]
+        case .purchaseStarted(let product): ["product": product.rawValue]
+        case .purchaseCompleted(let product): ["product": product.rawValue]
         default: [:]
         }
     }

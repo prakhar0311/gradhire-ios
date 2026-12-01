@@ -13,6 +13,13 @@ nonisolated enum APIConstants {
     static let resumeAnalysis = "\(baseURL)/resume/analysis"
     static let resumeOptimizeV2 = "\(baseURL)/resume/optimize-v2"
     static let resumeRender = "\(baseURL)/resume/render"
+    static let resumeConfirmSkills = "\(baseURL)/resume/confirm-skills"
+
+    // MARK: - Subscription
+    static let subscriptionStatus = "\(baseURL)/subscription/status"
+    static let subscriptionSync = "\(baseURL)/subscription/sync"
+    static let graceNoticeSeen = "\(baseURL)/subscription/grace-notice-seen"
+    static let skillGaps = "\(baseURL)/insights/skill-gaps"
 
     // MARK: - Account
     static let deleteAccount = "\(baseURL)/account"

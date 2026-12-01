@@ -215,6 +215,9 @@ private extension JobDetailView {
             }
             .buttonStyle(PrimaryButtonStyle())
 
+            // "3 of 5 free optimizations left this month"
+            OptimizationUsageLine()
+
             // Apply button (opens the browser)
             ApplyLinkButton(job: job) {
                 Label("Apply / View Posting", systemImage: "arrow.up.right.square")

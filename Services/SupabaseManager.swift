@@ -39,6 +39,27 @@ final class SupabaseManager: ObservableObject {
         return (session.user.id, session.accessToken)
     }
 
+    /// Whether this (resume, job) was optimized before and its result is
+    /// stored (reopening it is free). Unknown counts as yes, so the server
+    /// decides.
+    nonisolated func hasStoredAnalysis(resumeId: UUID, jobId: UUID) async -> Bool {
+        guard let client else { return true }
+        struct Row: Decodable { let job_id: UUID }
+        do {
+            let rows: [Row] = try await client
+                .from("resume_analyses")
+                .select("job_id")
+                .eq("resume_id", value: resumeId)
+                .eq("job_id", value: jobId)
+                .limit(1)
+                .execute()
+                .value
+            return !rows.isEmpty
+        } catch {
+            return true
+        }
+    }
+
     // MARK: Configuration
 
     private static func makeClient(bundle: Bundle) -> SupabaseClient? {

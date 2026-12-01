@@ -11,6 +11,7 @@ struct AppRootView: View {
     @EnvironmentObject private var resumeManager: ResumeManager
     @EnvironmentObject private var tracker: TrackerStore
     @EnvironmentObject private var router: AppRouter
+    @ObservedObject private var subscriptions = SubscriptionStore.shared
 
     var body: some View {
         ZStack {
@@ -54,6 +55,10 @@ struct AppRootView: View {
             .environmentObject(resumeManager)
             .environmentObject(router)
         }
+        // GradHire Premium (only ever for signed-in users)
+        .sheet(item: $subscriptions.paywall) { request in
+            PaywallView(feature: request.feature)
+        }
         .overlay(alignment: .top) { NoticeToast() }
     }
 }
@@ -61,7 +66,13 @@ struct AppRootView: View {
 extension AppSession.SignInReason {
 
     /// Every account-only feature uses the same headline.
-    var title: String { "Sign in to save your progress" }
+    var title: String {
+        switch self {
+        case .optimize: return "Sign in to continue"
+        case .premium: return "Sign in to get Premium"
+        default: return "Sign in to save your progress"
+        }
+    }
 
     func detail(hasResume: Bool) -> String {
         let feature: String
@@ -70,6 +81,8 @@ extension AppSession.SignInReason {
         case .tracker:   feature = "Track every job you save and apply to."
         case .dashboard: feature = "See your pipeline, weekly progress and follow-ups."
         case .general:   feature = "Save jobs, track applications and keep your resume."
+        case .optimize:  feature = "Guests get one optimization each time they open GradHire. A free account gets \(SubscriptionStore.shared.freeOptimizations) every month."
+        case .premium:   feature = "Premium is linked to your account, so sign in first. You'll see the plans right after."
         }
         return hasResume
             ? "\(feature) Your resume and progress will be saved to your account."

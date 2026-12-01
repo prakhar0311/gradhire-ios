@@ -228,6 +228,7 @@ private let optimizeJob = Job(
 struct ScreenshotHarness {
 
     /// The app's shared objects for the sample signed-in account.
+    @MainActor
     private struct App {
         let auth: AuthViewModel
         let tracker = TrackerStore(repository: SampleApplications())
@@ -361,6 +362,94 @@ struct ScreenshotHarness {
         try await Snapshot.capture("paste-requirements", height: 900, app.wrap(PasteRequirementsSheet { _ in }))
     }
 
+    // MARK: Premium
+
+    /// Replaces the shared store with one for a sample plan (no App Store,
+    /// no backend), signed in as the sample user.
+    @discardableResult
+    private func usePlan(_ plan: String, used: Int = 3, grace: Bool = false, trial: Bool = true) async -> SubscriptionStore {
+        let store = SubscriptionStore(client: SamplePurchases(trial: trial), service: SamplePlans(plan: plan, used: used, grace: grace))
+        store.accessToken = { "token" }
+        SubscriptionStore.shared = store
+        await store.signedIn(sampleUser.id)
+        return store
+    }
+
+    @Test func paywall() async throws {
+        let app = App()
+        await usePlan("free", used: 5)
+        try await Snapshot.capture("paywall", height: 1300, app.wrap(PaywallView(feature: .optimizations)))
+    }
+
+    @Test func paywallNoTrial() async throws {
+        let app = App()
+        await usePlan("free", trial: false)
+        try await Snapshot.capture("paywall-no-trial", height: 1300, app.wrap(PaywallView(feature: .skillsChecklist)))
+    }
+
+    @Test func homeFree() async throws {
+        let app = App()
+        await app.signIn()
+        await usePlan("free", used: 2)
+        try await Snapshot.capture("home-free", height: 2600, app.wrap(HomeView()))
+    }
+
+    @Test func homeGrace() async throws {
+        let app = App()
+        await app.signIn()
+        await usePlan("premium", used: 1, grace: true)
+        try await Snapshot.capture("home-grace", height: 1200, app.wrap(HomeView()))
+    }
+
+    @Test func accountFree() async throws {
+        let app = App()
+        await app.signIn()
+        await usePlan("free", used: 4)
+        try await Snapshot.capture("account-free", height: 1200, app.wrap(AccountView()))
+    }
+
+    @Test func accountPremium() async throws {
+        let app = App()
+        await app.signIn()
+        let store = await usePlan("premium")
+        await store.purchase(PlanOption(id: "m", productId: "m", kind: .monthly, title: "Monthly", priceText: "₹199",
+                                        price: 199, months: 1, perMonthText: nil, trialText: nil, periodText: "month"))
+        try await Snapshot.capture("account-premium", height: 1200, app.wrap(AccountView()))
+    }
+
+    @Test func jobDetailFree() async throws {
+        let app = App()
+        await app.signIn()
+        await usePlan("free", used: 2)
+        try await Snapshot.capture("job-detail-free", height: 1500, app.wrap(JobDetailView(job: sampleJobs[0])))
+    }
+
+    /// The Optimize screen's Premium pieces: locked checklist and the limit card.
+    @Test func optimizeLocks() async throws {
+        let app = App()
+        let store = await usePlan("free", used: 5)
+        let skills = [
+            MissingSkill(name: "Docker", required: true, quote: ""),
+            MissingSkill(name: "REST APIs", required: true, quote: ""),
+            MissingSkill(name: "Unit Testing", required: false, quote: ""),
+            MissingSkill(name: "CI/CD", required: false, quote: ""),
+        ]
+        let screen = ScrollView {
+            VStack(spacing: 14) {
+                OptimizeLimitCard(icon: "sparkles", title: "You're out of free optimizations",
+                                  message: store.message(for: .optimizations) + ".", buttonTitle: "Upgrade to Premium") {}
+                SkillsChecklistCard(skills: skills, isWorking: false, errorMessage: nil) { _ in }
+                ResumePreviewCard(state: .failed("Preview"), editLocked: true, onOpen: {}, onEdit: {}, onRetry: {})
+                OptimizeLimitCard(icon: "person.crop.circle.badge.plus", title: "Sign in to continue",
+                                  message: "Guests get 1 optimization each time they open GradHire. Sign in for 5 free optimizations every month.",
+                                  buttonTitle: "Sign in to continue") {}
+            }
+            .padding(16)
+        }
+        .background(AppBackground())
+        try await Snapshot.capture("optimize-locks", height: 1700, app.wrap(screen))
+    }
+
     /// Real backend (as a guest): analysis, rewrite and the PDF.
     @Test func optimize() async throws {
         await APIService.shared.warmUpServer()
@@ -368,4 +457,68 @@ struct ScreenshotHarness {
         app.resumeManager.replace(pdfData: Data(), text: sampleResumeText, fileName: "Aarav_Sharma.pdf")
         try await Snapshot.capture("optimize", height: 2400, settle: .seconds(75), app.wrap(OptimizeResumeView(job: optimizeJob)))
     }
+}
+
+// MARK: - Sample Plans (no App Store, no backend)
+
+private final class SamplePurchases: PurchasesClient {
+    let trial: Bool
+    var state = StoreState.none
+    init(trial: Bool) { self.trial = trial }
+
+    let isConfigured = true
+    func logIn(_ userId: String) async throws -> StoreState { state }
+    func logOut() async {}
+    func currentState() async throws -> StoreState { state }
+    func plans() async throws -> [PlanOption] {
+        [
+            PlanOption(id: "monthly", productId: "gradhire_premium_monthly", kind: .monthly, title: "Monthly",
+                       priceText: "₹199.00", price: 199, months: 1, perMonthText: nil,
+                       trialText: trial ? "1-week free trial" : nil, periodText: "month"),
+            PlanOption(id: "three_month", productId: "gradhire_premium_3m", kind: .threeMonth, title: "3 months",
+                       priceText: "₹449.00", price: 449, months: 3, perMonthText: "₹149.67/mo",
+                       trialText: trial ? "1-week free trial" : nil, periodText: "3 months"),
+        ]
+    }
+    func purchase(_ plan: PlanOption) async throws -> PurchaseResult {
+        state = StoreState(premium: true, expiresAt: Date().addingTimeInterval(30 * 86_400), willRenew: true,
+                           productId: plan.productId, isTrial: false)
+        return .purchased(state)
+    }
+    func restore() async throws -> StoreState { state }
+    func stateUpdates() -> AsyncStream<StoreState> { AsyncStream { $0.finish() } }
+}
+
+private final class SamplePlans: PlanService {
+    let plan: String
+    let used: Int
+    let grace: Bool
+    init(plan: String, used: Int, grace: Bool) { self.plan = plan; self.used = used; self.grace = grace }
+
+    func planStatus(accessToken: String?) async throws -> PlanStatus {
+        let limit = plan == "premium" ? 100 : 5
+        return PlanStatus(
+            plan: plan,
+            subscription: .init(active: false, productId: nil, expiresAt: nil, willRenew: nil, periodType: nil),
+            grace: .init(active: grace, endsAt: grace ? Date().addingTimeInterval(6 * 86_400) : nil,
+                         startedNow: false, showNotice: grace),
+            usage: .init(optimizationsUsed: used, optimizationsLimit: limit, unlimited: plan == "premium",
+                         remaining: max(limit - used, 0), resetsAt: Date().addingTimeInterval(12 * 86_400)),
+            limits: [
+                "free": .init(maxOriginals: 1, maxVersions: 3, optimizations: 5, unlimited: false),
+                "premium": .init(maxOriginals: 3, maxVersions: 10, optimizations: 100, unlimited: true),
+                "guest": .init(maxOriginals: 0, maxVersions: 0, optimizations: 1, unlimited: false),
+            ],
+            guestOptimizationsPerSession: 1
+        )
+    }
+    func syncSubscription(accessToken: String) async throws -> PlanStatus {
+        let status = try await planStatus(accessToken: accessToken)
+        return PlanStatus(plan: "premium",
+                          subscription: .init(active: true, productId: "gradhire_premium_monthly",
+                                              expiresAt: Date().addingTimeInterval(30 * 86_400), willRenew: true, periodType: "normal"),
+                          grace: status.grace, usage: status.usage, limits: status.limits,
+                          guestOptimizationsPerSession: 1)
+    }
+    func graceNoticeSeen(accessToken: String) async throws {}
 }

@@ -19,6 +19,18 @@ final class OptimizeResumeViewModel: ObservableObject {
         case failed(String)
         /// The job's text lists no requirements: ask the user to paste them
         case needsRequirements(String)
+        /// No optimizations left on the user's plan this month
+        case limitReached(PlanLimitError)
+        /// A guest used this session's free optimization
+        case guestLimit
+    }
+
+    /// Whether a new optimization may start (checked only when there's no
+    /// result to reuse). The server enforces the same limits.
+    enum Gate: Equatable {
+        case allowed
+        case guestLimit
+        case monthlyLimit(PlanLimitError)
     }
 
     enum PreviewState: Equatable {
@@ -51,6 +63,14 @@ final class OptimizeResumeViewModel: ObservableObject {
     /// Requirements the user pasted from the full posting, when the job's
     /// own summary had none
     @Published private(set) var pastedRequirements: String?
+    /// "Do you have these skills?" in flight / its error
+    @Published private(set) var isConfirmingSkills = false
+    @Published private(set) var skillsError: String?
+
+    /// Set by the view: the plan check before a new optimization
+    var gate: () async -> Gate = { .allowed }
+    /// Called once per new result (not a reopened one), to update usage
+    var onNewResult: () -> Void = {}
 
     let job: Job
 
@@ -112,7 +132,7 @@ final class OptimizeResumeViewModel: ObservableObject {
         switch phase {
         case .idle:
             start(resumeText: resumeText, isConnected: isConnected, account: account)
-        case .analyzing, .rewriting, .done, .failed, .needsRequirements:
+        case .analyzing, .rewriting, .done, .failed, .needsRequirements, .limitReached, .guestLimit:
             return
         }
     }
@@ -181,6 +201,18 @@ final class OptimizeResumeViewModel: ObservableObject {
         let jobDescription = jobText
         task = Task {
             do {
+                switch await gate() {
+                case .allowed:
+                    break
+                case .guestLimit:
+                    guard !Task.isCancelled else { return }
+                    phase = .guestLimit
+                    return
+                case .monthlyLimit(let limit):
+                    guard !Task.isCancelled else { return }
+                    phase = .limitReached(limit)
+                    return
+                }
                 let accountInfo = await account()
                 let started = try await APIService.shared.analyzeResume(
                     resumeText: resumeText, jobDescription: jobDescription, account: accountInfo
@@ -202,12 +234,16 @@ final class OptimizeResumeViewModel: ObservableObject {
                 guard !Task.isCancelled else { return }
                 Self.cache[key] = result
                 show(result, isNew: true)
+                onNewResult()
                 Telemetry.log(.resumeOptimized(scoreBefore: result.scoreBefore.total, scoreAfter: result.scoreAfter.total))
             } catch is CancellationError {
                 return
             } catch let missing as JobRequirementsMissingError {
                 guard !Task.isCancelled else { return }
                 phase = .needsRequirements(missing.message)
+            } catch let limit as PlanLimitError {
+                guard !Task.isCancelled else { return }
+                phase = .limitReached(limit)
             } catch {
                 guard !Task.isCancelled else { return }
                 phase = .failed(JobAPIError.from(error).localizedDescription)
@@ -222,6 +258,39 @@ final class OptimizeResumeViewModel: ObservableObject {
         outcomeIsNew = isNew
         phase = .done
         renderPreview()
+    }
+
+    // MARK: Do You Have These Skills? (Premium)
+
+    /// Adds the skills the user confirmed and scores the resume again.
+    /// Returns the plan error when the server says it's Premium-only.
+    @discardableResult
+    func confirmSkills(
+        _ names: [String],
+        resumeText: String?,
+        account: @escaping () async -> APIService.AnalysisAccount?
+    ) async -> PlanLimitError? {
+        guard !names.isEmpty, !isConfirmingSkills, let resumeText, !resumeText.isEmpty else { return nil }
+        isConfirmingSkills = true
+        skillsError = nil
+        defer { isConfirmingSkills = false }
+        do {
+            let result = try await APIService.shared.confirmSkills(
+                names, resumeText: resumeText, jobDescription: jobText, account: await account()
+            )
+            if let cacheKey { Self.cache[cacheKey] = result }
+            includeChoice = nil
+            analysis = result.analysis
+            outcome = result
+            renderPreview()
+            for _ in names { Telemetry.log(.skillConfirmed) }
+            return nil
+        } catch let limit as PlanLimitError {
+            return limit
+        } catch {
+            skillsError = JobAPIError.from(error).localizedDescription
+            return nil
+        }
     }
 
     // MARK: Preview PDF
@@ -279,6 +348,9 @@ final class OptimizeResumeViewModel: ObservableObject {
             return nil
         } catch let overflow as ResumeOverflowError {
             return overflow.message
+        } catch let limit as PlanLimitError {
+            if limit.code == .premiumRequired { SubscriptionStore.shared.showPaywall(.editIncluded) }
+            return limit.message
         } catch {
             return JobAPIError.from(error).localizedDescription
         }

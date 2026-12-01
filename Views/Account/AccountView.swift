@@ -127,8 +127,8 @@ struct AccountView: View {
         } message: {
             Text(
                 auth.user?.provider == "apple"
-                ? "This permanently deletes your account and everything saved to it, including resumes. You'll confirm with Apple first. This can't be undone."
-                : "This permanently deletes your account and everything saved to it, including resumes. This can't be undone."
+                ? "This permanently deletes your account and everything saved to it, including resumes. You'll confirm with Apple first. This can't be undone.\(subscriptionNote)"
+                : "This permanently deletes your account and everything saved to it, including resumes. This can't be undone.\(subscriptionNote)"
             )
         }
     }
@@ -203,6 +203,8 @@ struct AccountView: View {
                 }
             }
 
+            AccountPlanSection()
+
             resumeStatus
 
             Button {
@@ -269,6 +271,13 @@ struct AccountView: View {
     }
 
     // MARK: Helpers
+
+    /// Deleting the account doesn't cancel an App Store subscription
+    private var subscriptionNote: String {
+        let store = SubscriptionStore.shared
+        guard store.store.premium || store.status?.subscription?.active == true else { return "" }
+        return "\n\nYour Premium subscription isn't cancelled by this. Cancel it in Settings > Apple Account > Subscriptions."
+    }
 
     /// Tries to sync tracker changes first; asks before losing any.
     private func signOut() async {

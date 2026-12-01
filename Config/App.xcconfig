@@ -14,4 +14,13 @@ SUPABASE_PUBLISHABLE_KEY =
 GOOGLE_IOS_CLIENT_ID =
 GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.not-configured
 
+// Your privacy policy (the same URL as in App Store Connect). Shown on the
+// paywall and in Account; hidden while empty. Write "//" as /$()/, e.g.
+// PRIVACY_POLICY_URL = https:/$()/example.com/privacy
+PRIVACY_POLICY_URL =
+
+// RevenueCat public SDK key (Apple). Empty: purchases are off and the
+// paywall says subscriptions aren't available.
+REVENUECAT_API_KEY =
+
 #include? "Secrets.xcconfig"

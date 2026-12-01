@@ -406,6 +406,7 @@ struct ResumeLimitSheet: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var resumeManager: ResumeManager
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var store = SubscriptionStore.shared
 
     private var message: String {
         switch prompt {
@@ -443,6 +444,22 @@ struct ResumeLimitSheet: View {
                     session.manageSavedResumes()
                 }
                 .padding(.top, 4)
+
+                if store.isSignedIn, !store.isPremium {
+                    Button {
+                        dismiss()
+                        Task {
+                            // Let this sheet close before the paywall opens
+                            try? await Task.sleep(nanoseconds: 450_000_000)
+                            store.featureTapped(.savedResumes)
+                        }
+                    } label: {
+                        Label("Save more with Premium", systemImage: "crown.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(AppTheme.accent)
+                            .frame(minHeight: 44)
+                    }
+                }
 
                 Button("Not now") { dismiss() }
                     .font(.subheadline.weight(.semibold))

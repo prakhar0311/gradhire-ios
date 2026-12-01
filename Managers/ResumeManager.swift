@@ -58,6 +58,9 @@ final class ResumeManager: ObservableObject {
     @Published private(set) var savedResumes: [SavedResume] = []
     @Published private(set) var activeResumeId: UUID?
     @Published private(set) var limits: ResumeLimits = .standard
+    /// The limits of the user's plan (free or Premium), from the backend;
+    /// they win over the free row read with the resume list
+    private var planLimits: ResumeLimits?
     @Published private(set) var accountStatus: AccountStatus = .idle
     @Published private(set) var saveStatus: SaveStatus = .idle
 
@@ -164,10 +167,17 @@ final class ResumeManager: ObservableObject {
         savedResumes = []
         activeResumeId = nil
         limits = .standard
+        planLimits = nil
         accountStatus = .idle
         saveStatus = .idle
         hasUnsavedUpload = false
         Self.removeAllStoredResumes()
+    }
+
+    /// The user's plan changed (or its limits loaded).
+    func applyPlanLimits(_ planLimits: ResumeLimits?) {
+        self.planLimits = planLimits
+        if let planLimits, planLimits != limits { limits = planLimits }
     }
 
     /// Reloads the list, the active resume and the limits.
@@ -193,7 +203,11 @@ final class ResumeManager: ObservableObject {
             guard ownerId == owner, !Task.isCancelled else { return }
 
             savedResumes = list.map(SavedResume.init(record:))
-            if let serverLimits { limits = serverLimits }
+            if let planLimits {
+                limits = planLimits
+            } else if let serverLimits {
+                limits = serverLimits
+            }
 
             // The stored choice, else the newest original
             let active = serverActive.flatMap { id in savedResumes.first { $0.id == id } }

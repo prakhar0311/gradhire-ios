@@ -18,6 +18,7 @@ struct OptimizeResumeView: View {
     @EnvironmentObject private var supabase: SupabaseManager
     @StateObject private var network = NetworkMonitor.shared
     @StateObject private var viewModel: OptimizeResumeViewModel
+    @ObservedObject private var store = SubscriptionStore.shared
 
     @State private var downloadErrorMessage: String?
     @State private var downloadedFileURL: URL?
@@ -64,6 +65,14 @@ struct OptimizeResumeView: View {
         // without the app's environment objects during a push and crash
         .navigationTitle("Optimize Resume")
         .onAppear {
+            viewModel.gate = optimizeGate
+            viewModel.onNewResult = { [store] in
+                if store.isSignedIn {
+                    Task { await store.refreshUsage() }
+                } else {
+                    store.recordGuestOptimization()
+                }
+            }
             viewModel.onAppear(resumeText: resumeManager.resumeText, isConnected: network.isConnected, account: accountInfo)
             if viewModel.analysis != nil { revealed = true }
             if viewModel.outcome != nil, viewModel.preview == .idle { viewModel.renderPreview() }
@@ -71,6 +80,10 @@ struct OptimizeResumeView: View {
         .onDisappear { viewModel.onDisappear() }
         .onChange(of: viewModel.analysis) { _, analysis in
             if analysis != nil { revealed = true }
+        }
+        // Out of optimizations: free users see the paywall
+        .onChange(of: viewModel.phase) { _, phase in
+            if case .limitReached(let limit) = phase { store.optimizationRefused(limit) }
         }
         // A new result is kept with the user's saved resume, with the same
         // PDF they preview and download (once)
@@ -91,6 +104,9 @@ struct OptimizeResumeView: View {
         ) { pending in
             Button("Replace oldest") { saveTailored(pending, replacingOldest: true) }
             Button("Manage saved resumes") { session.showsSavedResumes = true }
+            if !store.isPremium {
+                Button("Get Premium for more") { store.featureTapped(.savedResumes) }
+            }
             Button("Don't save", role: .cancel) {}
         } message: { _ in
             Text(replaceMessage)
@@ -160,14 +176,37 @@ private extension OptimizeResumeView {
             if let outcome = viewModel.outcome {
                 ResumePreviewCard(
                     state: viewModel.preview,
+                    editLocked: !store.isPremium,
                     onOpen: { showsFullScreen = true },
-                    onEdit: { showsEditSheet = true },
+                    onEdit: {
+                        if store.isPremium {
+                            showsEditSheet = true
+                        } else {
+                            store.featureTapped(.editIncluded)
+                        }
+                    },
                     onRetry: { viewModel.renderPreview() }
                 )
                 .entrance(1, visible: revealed)
 
                 ChangeSummaryCard(lines: viewModel.changeLines)
                     .entrance(2, visible: revealed)
+
+                if !outcome.missingSkills.isEmpty {
+                    SkillsChecklistCard(
+                        skills: outcome.missingSkills,
+                        isWorking: viewModel.isConfirmingSkills,
+                        errorMessage: viewModel.skillsError
+                    ) { names in
+                        Task {
+                            let refused = await viewModel.confirmSkills(
+                                names, resumeText: resumeManager.resumeText, account: accountInfo
+                            )
+                            if refused != nil { store.showPaywall(.skillsChecklist) }
+                        }
+                    }
+                    .entrance(2, visible: revealed)
+                }
 
 
                 CollapsibleDetails(isExpanded: $showsDetails) {
@@ -178,10 +217,42 @@ private extension OptimizeResumeView {
 
         } else if case .needsRequirements(let message) = viewModel.phase {
             RequirementsMissingCard(job: job, message: message, onPaste: { showsPasteSheet = true })
+        } else if case .limitReached(let limit) = viewModel.phase {
+            limitCard(limit)
+        } else if viewModel.phase == .guestLimit {
+            OptimizeLimitCard(
+                icon: "person.crop.circle.badge.plus",
+                title: "Sign in to continue",
+                message: "Guests get \(store.guestOptimizationLimit) optimization each time they open GradHire. Sign in for \(store.freeOptimizations) free optimizations every month.",
+                buttonTitle: "Sign in to continue"
+            ) {
+                session.requireAccount(.optimize)
+            }
         } else if case .failed(let message) = viewModel.phase {
             OptimizeErrorCard(message: message, retry: retry)
         } else {
             OptimizeProgressCard(phase: viewModel.phase)
+        }
+    }
+
+    @ViewBuilder
+    func limitCard(_ limit: PlanLimitError) -> some View {
+        if limit.limit == .fairUse || store.isPremium {
+            OptimizeLimitCard(
+                icon: "hourglass",
+                title: "Fair-use limit reached",
+                message: "You've reached this month's fair-use limit; it resets on \(limit.resetsAt.map(SubscriptionStore.dayMonth) ?? store.resetDateText).",
+                buttonTitle: nil
+            ) {}
+        } else {
+            OptimizeLimitCard(
+                icon: "sparkles",
+                title: "You're out of free optimizations",
+                message: store.message(for: .optimizations) + ".",
+                buttonTitle: "Upgrade to Premium"
+            ) {
+                store.featureTapped(.optimizations)
+            }
         }
     }
 
@@ -314,6 +385,30 @@ private extension OptimizeResumeView {
         guard session.isSignedIn, let resumeId = resumeManager.activeResumeId,
               let access = await supabase.currentAccess() else { return nil }
         return APIService.AnalysisAccount(resumeId: resumeId, jobId: job.id, accessToken: access.accessToken)
+    }
+
+    /// The app's own check before a new optimization (the server checks too).
+    /// A result made before is reused without one, so it's never blocked.
+    func optimizeGate() async -> OptimizeResumeViewModel.Gate {
+        if !session.isSignedIn {
+            guard store.guestHasOptimizationLeft else {
+                Telemetry.log(.limitReached(limit: .guestOptimizations))
+                return .guestLimit
+            }
+            return .allowed
+        }
+        guard let left = store.freeOptimizationsLeft, left == 0 else { return .allowed }
+        if let resumeId = resumeManager.activeResumeId,
+           await supabase.hasStoredAnalysis(resumeId: resumeId, jobId: job.id) {
+            return .allowed
+        }
+        Telemetry.log(.limitReached(limit: .optimizations))
+        return .monthlyLimit(PlanLimitError(
+            code: .limitReached,
+            message: store.message(for: .optimizations),
+            limit: .optimizations,
+            resetsAt: store.resetsAt
+        ))
     }
 
     func retry() {

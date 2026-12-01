@@ -355,6 +355,10 @@ struct AnalyticsEventTests {
         .trackerStatusChanged(newStatus: .interviewing), .limitReached(limit: .tailoredVersions),
         .errorShown(screen: .forYou, type: .offline),
         .themeChanged(theme: .dark),
+        .paywallViewed(source: .skillsChecklist), .paywallDismissed(source: .optimizations),
+        .premiumFeatureTapped(feature: .editIncluded), .purchaseStarted(product: .threeMonth),
+        .purchaseCompleted(product: .monthly), .purchaseCancelled, .purchaseFailed, .restoreCompleted,
+        .gracePeriodStarted,
     ]
 
     // Firebase reserves these names and prefixes

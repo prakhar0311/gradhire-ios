@@ -4,6 +4,10 @@ final class APIService {
     
     static let shared = APIService()
     private init() {}
+
+    /// The signed-in user's access token (nil for guests). Sent with
+    /// requests whose result depends on the user's plan.
+    var accessToken: () async -> String? = { nil }
     
     // MARK: - Shared Session (Production Config)
     
@@ -102,6 +106,10 @@ final class APIService {
         request.timeoutInterval = APIConstants.requestTimeout
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        // "Edit what's included" is checked against the user's plan
+        if include != nil, let token = await accessToken() {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
 
         let data: Data
         let response: URLResponse
@@ -115,6 +123,7 @@ final class APIService {
 
         guard let http = response as? HTTPURLResponse else { throw JobAPIError.invalidResponse }
         guard (200...299).contains(http.statusCode) else {
+            if let planError = PlanLimitError(response: http, data: data) { throw planError }
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let detail = json?["detail"] as? String
             if http.statusCode == 422, json?["overflow_lines"] != nil, let detail {
@@ -154,7 +163,8 @@ final class APIService {
         to endpoint: String,
         resumeText: String,
         jobDescription: String,
-        account: AnalysisAccount?
+        account: AnalysisAccount?,
+        extraBody: [String: Any] = [:]
     ) async throws -> Data {
         guard let url = URL(string: endpoint) else { throw JobAPIError.invalidResponse }
 
@@ -170,7 +180,11 @@ final class APIService {
             body["resume_id"] = account.resumeId.uuidString.lowercased()
             body["job_id"] = account.jobId.uuidString.lowercased()
             request.setValue("Bearer \(account.accessToken)", forHTTPHeaderField: "Authorization")
+        } else if let token = await accessToken() {
+            // Signed in without a saved resume: still counted to the account
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
+        for (key, value) in extraBody { body[key] = value }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let data: Data
@@ -185,6 +199,10 @@ final class APIService {
 
         guard let http = response as? HTTPURLResponse else { throw JobAPIError.invalidResponse }
         guard (200...299).contains(http.statusCode) else {
+            if let planError = PlanLimitError(response: http, data: data) {
+                Telemetry.log(.limitReached(limit: planError.limit == .fairUse ? .fairUse : .optimizations))
+                throw planError
+            }
             if http.statusCode == 429 { Telemetry.log(.limitReached(limit: .aiUsage)) }
             let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
             if http.value(forHTTPHeaderField: "X-Error-Code") == JobRequirementsMissingError.code {
@@ -197,6 +215,96 @@ final class APIService {
                 throw JobAPIError.server(detail)
             }
             throw JobAPIError.server("Resume analysis failed (error \(http.statusCode)). Please try again.")
+        }
+        return data
+    }
+
+    /// "Do you have these skills?" (Premium): the result with the skills the
+    /// user confirmed added and scored the same way.
+    func confirmSkills(
+        _ skills: [String],
+        resumeText: String,
+        jobDescription: String,
+        account: AnalysisAccount?
+    ) async throws -> OptimizationOutcome {
+        let data = try await postAnalysis(
+            to: APIConstants.resumeConfirmSkills, resumeText: resumeText, jobDescription: jobDescription,
+            account: account, extraBody: ["confirmed": skills.prefix(10).map { ["name": $0] }]
+        )
+        do {
+            var outcome = try Self.analysisDecoder.decode(OptimizationOutcome.self, from: data)
+            outcome.optimizedResumeJSON = Self.optimizedResumeJSON(in: data, path: [])
+            return outcome
+        } catch {
+            throw JobAPIError.invalidResponse
+        }
+    }
+
+    // MARK: - Subscription (plan, limits, usage)
+
+    private static let planDecoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+
+    /// The user's plan, limits and this month's usage (limits only for guests).
+    func planStatus(accessToken: String?) async throws -> PlanStatus {
+        try await planRequest(APIConstants.subscriptionStatus, method: "GET", accessToken: accessToken)
+    }
+
+    /// Right after a purchase or restore: the server reads RevenueCat now.
+    func syncSubscription(accessToken: String) async throws -> PlanStatus {
+        try await planRequest(APIConstants.subscriptionSync, method: "POST", accessToken: accessToken)
+    }
+
+    func graceNoticeSeen(accessToken: String) async throws {
+        _ = try await planData(APIConstants.graceNoticeSeen, method: "POST", accessToken: accessToken)
+    }
+
+    /// Premium: the skills most often missing across a resume's matches.
+    func skillGaps(resumeId: UUID, accessToken: String) async throws -> SkillGapInsights {
+        var components = URLComponents(string: APIConstants.skillGaps)
+        components?.queryItems = [URLQueryItem(name: "resume_id", value: resumeId.uuidString.lowercased())]
+        let data = try await planData(components?.url?.absoluteString ?? "", method: "GET", accessToken: accessToken)
+        guard let insights = try? Self.planDecoder.decode(SkillGapInsights.self, from: data) else {
+            throw JobAPIError.invalidResponse
+        }
+        return insights
+    }
+
+    private func planRequest(_ endpoint: String, method: String, accessToken: String?) async throws -> PlanStatus {
+        let data = try await planData(endpoint, method: method, accessToken: accessToken)
+        guard let status = try? Self.planDecoder.decode(PlanStatus.self, from: data) else {
+            throw JobAPIError.invalidResponse
+        }
+        return status
+    }
+
+    private func planData(_ endpoint: String, method: String, accessToken: String?) async throws -> Data {
+        guard let url = URL(string: endpoint) else { throw JobAPIError.invalidResponse }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.httpMethod = method
+        request.timeoutInterval = APIConstants.requestTimeout
+        if let accessToken {
+            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        }
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.backendData(for: request)
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
+        } catch {
+            throw JobAPIError.from(error)
+        }
+        guard let http = response as? HTTPURLResponse else { throw JobAPIError.invalidResponse }
+        guard (200...299).contains(http.statusCode) else {
+            if let planError = PlanLimitError(response: http, data: data) { throw planError }
+            let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
+            throw JobAPIError.server(detail ?? "Something went wrong (error \(http.statusCode)). Please try again.")
         }
         return data
     }

@@ -49,6 +49,11 @@ struct GradHireApp: App {
         matchedJobs.accessToken = { await supabase.currentAccess()?.accessToken }
         _matchedJobs = StateObject(wrappedValue: matchedJobs)
 
+        // Plan, limits and usage go to the backend with the user's token
+        let accessToken: () async -> String? = { await supabase.currentAccess()?.accessToken }
+        APIService.shared.accessToken = accessToken
+        SubscriptionStore.shared.accessToken = accessToken
+
         let jobSearch = JobSearchViewModel()
         _jobSearch = StateObject(wrappedValue: jobSearch)
 
@@ -79,6 +84,7 @@ struct GradHireApp: App {
                 .task { await APIService.shared.warmUpServer() }
                 .task { await supabase.logConnectionCheck() }
                 .task {
+                    SubscriptionStore.shared.start()
                     await session.start()
                     // After a crash: say sorry once; the report is already on its way
                     if Telemetry.crashedLastTime {
@@ -93,6 +99,8 @@ struct GradHireApp: App {
                     } else if phase == .active, countsAsOpen {
                         countsAsOpen = false
                         Telemetry.log(.appOpened)
+                        // Back from the background: renewals, expiry, a new month
+                        if session.phase != .launching { SubscriptionStore.shared.refresh() }
                     }
                 }
         }

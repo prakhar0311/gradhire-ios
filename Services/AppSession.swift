@@ -23,6 +23,10 @@ final class AppSession: ObservableObject {
         case tracker
         case dashboard
         case general
+        /// A guest used this session's free optimization
+        case optimize
+        /// A guest tapped a Premium feature: sign in, then the paywall
+        case premium
 
         var id: String {
             switch self {
@@ -30,6 +34,8 @@ final class AppSession: ObservableObject {
             case .tracker:          return "tracker"
             case .dashboard:        return "dashboard"
             case .general:          return "general"
+            case .optimize:         return "optimize"
+            case .premium:          return "premium"
             }
         }
     }
@@ -91,6 +97,11 @@ final class AppSession: ObservableObject {
         self.matchedJobs = matchedJobs
         self.search = search
         self.router = router
+
+        // Guests tapping a Premium feature sign in first
+        SubscriptionStore.shared.requireSignIn = { [weak self] _ in
+            self?.signInRequest = .premium
+        }
     }
 
     // MARK: Launch
@@ -132,6 +143,24 @@ final class AppSession: ObservableObject {
             }
             .store(in: &cancellables)
 
+        // Saved-resume limits follow the plan (free or Premium)
+        let subscriptions = SubscriptionStore.shared
+        subscriptions.$status
+            .combineLatest(subscriptions.$store)
+            .map { _, _ in subscriptions.resumeLimits }
+            .removeDuplicates()
+            .sink { [weak self] limits in self?.resumeManager.applyPlanLimits(limits) }
+            .store(in: &cancellables)
+
+        // A purchase or restore confirms with the app's toast
+        subscriptions.$notice
+            .compactMap { $0 }
+            .sink { [weak self] notice in
+                self?.notice = notice
+                subscriptions.notice = nil
+            }
+            .store(in: &cancellables)
+
         // A guest tapping bookmark asks to sign in through the shared sheet
         tracker.$signInPromptJob
             .compactMap { $0 }
@@ -149,6 +178,8 @@ final class AppSession: ObservableObject {
             signedInUserId = nil
             tracker.authChanged(.signedOut)
             dashboard.authChanged(.signedOut)
+            // RevenueCat logs out too (sign-out, account deleted, expired session)
+            SubscriptionStore.shared.signedOut()
 
             if wasSignedIn {
                 clearLocalData()
@@ -174,6 +205,8 @@ final class AppSession: ObservableObject {
             welcomeMessage = nil
 
             search.signedIn(userId: user.id)
+            // RevenueCat's app user id is the Supabase user id
+            Task { await SubscriptionStore.shared.signedIn(user.id) }
             tracker.authChanged(state)
             dashboard.authChanged(state) // its cached matches seed For You
             let hasGuestUpload = resumeManager.signedIn(userId: user.id) // keeps a guest's resume
@@ -219,7 +252,10 @@ final class AppSession: ObservableObject {
 
     /// The shared sign-in sheet closed without signing in.
     func signInSheetDismissed() {
-        if !isSignedIn { tracker.signInPromptJob = nil }
+        if !isSignedIn {
+            tracker.signInPromptJob = nil
+            SubscriptionStore.shared.signInCancelled()
+        }
     }
 
     /// A guest signed in during this session: their resume goes to the new

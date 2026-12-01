@@ -58,6 +58,10 @@
 		F4A1B0A42FC0000100A1B0C1 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = F4A1B0A32FC0000100A1B0C1 /* FirebaseCrashlytics */; };
 		F4A1B0A72FC0000100A1B0C1 /* Telemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4A1B0A62FC0000100A1B0C1 /* Telemetry.swift */; };
 		F4A1B0A92FC0000100A1B0C1 /* BackendStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4A1B0A82FC0000100A1B0C1 /* BackendStatus.swift */; };
+		F4A1B0C12FC0000100A1B0C1 /* SubscriptionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4A1B0C02FC0000100A1B0C1 /* SubscriptionStore.swift */; };
+		F4A1B0C32FC0000100A1B0C1 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4A1B0C22FC0000100A1B0C1 /* PaywallView.swift */; };
+		F4A1B0C52FC0000100A1B0C1 /* PremiumComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4A1B0C42FC0000100A1B0C1 /* PremiumComponents.swift */; };
+		F4A1B0C82FC0000100A1B0C1 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = F4A1B0C72FC0000100A1B0C1 /* RevenueCat */; };
 		F4C820522F34E1390068DBAA /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4C820512F34E1390068DBAA /* NetworkMonitor.swift */; };
 		F4DF0DC02F2DCD4600961C4A /* SafariView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4DF0DBF2F2DCD4600961C4A /* SafariView.swift */; };
 		F4DF0DC32F2DDD8C00961C4A /* BookMarkManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4DF0DC22F2DDD8C00961C4A /* BookMarkManager.swift */; };
@@ -135,6 +139,9 @@
 		F4A1B0932FC0000100A1B0C1 /* OptimizeResumeComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptimizeResumeComponents.swift; sourceTree = "<group>"; };
 		F4A1B0A62FC0000100A1B0C1 /* Telemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Telemetry.swift; sourceTree = "<group>"; };
 		F4A1B0A82FC0000100A1B0C1 /* BackendStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendStatus.swift; sourceTree = "<group>"; };
+		F4A1B0C02FC0000100A1B0C1 /* SubscriptionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionStore.swift; sourceTree = "<group>"; };
+		F4A1B0C22FC0000100A1B0C1 /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
+		F4A1B0C42FC0000100A1B0C1 /* PremiumComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumComponents.swift; sourceTree = "<group>"; };
 		F4C820512F34E1390068DBAA /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
 		F4DF0DBF2F2DCD4600961C4A /* SafariView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariView.swift; sourceTree = "<group>"; };
 		F4DF0DC22F2DDD8C00961C4A /* BookMarkManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookMarkManager.swift; sourceTree = "<group>"; };
@@ -183,6 +190,7 @@
 				F4A1B0422FC0000100A1B0C1 /* GoogleSignIn in Frameworks */,
 				F4A1B0A22FC0000100A1B0C1 /* FirebaseAnalyticsCore in Frameworks */,
 				F4A1B0A42FC0000100A1B0C1 /* FirebaseCrashlytics in Frameworks */,
+				F4A1B0C82FC0000100A1B0C1 /* RevenueCat in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -244,6 +252,8 @@
 				F40D62592F28E065004651FB /* JobListView.swift */,
 				F4A1B06D2FC0000100A1B0C1 /* RootTabView.swift */,
 				F40D625B2F28E15E004651FB /* JobDetailView.swift */,
+				F4A1B0C42FC0000100A1B0C1 /* PremiumComponents.swift */,
+				F4A1B0C22FC0000100A1B0C1 /* PaywallView.swift */,
 				F40D625D2F28E23A004651FB /* OptimizeResumeView.swift */,
 				F4A1B0932FC0000100A1B0C1 /* OptimizeResumeComponents.swift */,
 				F4DF0DBF2F2DCD4600961C4A /* SafariView.swift */,
@@ -276,6 +286,7 @@
 				F4A1B06B2FC0000100A1B0C1 /* TrackerStore.swift */,
 				F4A1B0752FC0000100A1B0C1 /* LocalStore.swift */,
 				F4A1B0842FC0000100A1B0C1 /* AppSession.swift */,
+				F4A1B0C02FC0000100A1B0C1 /* SubscriptionStore.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -415,6 +426,7 @@
 				F4A1B0412FC0000100A1B0C1 /* GoogleSignIn */,
 				F4A1B0A12FC0000100A1B0C1 /* FirebaseAnalyticsCore */,
 				F4A1B0A32FC0000100A1B0C1 /* FirebaseCrashlytics */,
+				F4A1B0C72FC0000100A1B0C1 /* RevenueCat */,
 			);
 			productName = GradHire;
 			productReference = F40D62272F28DCA7004651FB /* GradHire.app */;
@@ -502,6 +514,7 @@
 				F4A1B0202FC0000100A1B0C1 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 				F4A1B0402FC0000100A1B0C1 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 				F4A1B0A02FC0000100A1B0C1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				F4A1B0C62FC0000100A1B0C1 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = F40D62282F28DCA7004651FB /* Products */;
@@ -616,6 +629,9 @@
 				F4C820522F34E1390068DBAA /* NetworkMonitor.swift in Sources */,
 				F4A1B0A72FC0000100A1B0C1 /* Telemetry.swift in Sources */,
 				F4A1B0A92FC0000100A1B0C1 /* BackendStatus.swift in Sources */,
+				F4A1B0C52FC0000100A1B0C1 /* PremiumComponents.swift in Sources */,
+				F4A1B0C32FC0000100A1B0C1 /* PaywallView.swift in Sources */,
+				F4A1B0C12FC0000100A1B0C1 /* SubscriptionStore.swift in Sources */,
 				F4F06FBD2F2F3F940056BD2B /* APIConstants.swift in Sources */,
 				F40D62642F2A5510004651FB /* ResumeAnalysis.swift in Sources */,
 				F40D625A2F28E065004651FB /* JobListView.swift in Sources */,
@@ -1015,6 +1031,14 @@
 				minimumVersion = 13.1.1;
 			};
 		};
+		F4A1B0C62FC0000100A1B0C1 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/RevenueCat/purchases-ios-spm";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.105.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1042,6 +1066,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F4A1B0A02FC0000100A1B0C1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseCrashlytics;
+		};
+		F4A1B0C72FC0000100A1B0C1 /* RevenueCat */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F4A1B0C62FC0000100A1B0C1 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
+			productName = RevenueCat;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

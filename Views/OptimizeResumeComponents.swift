@@ -677,6 +677,8 @@ struct CompactScoreHeader: View {
 struct ResumePreviewCard: View {
 
     let state: OptimizeResumeViewModel.PreviewState
+    /// Free users: "Edit what's included" shows the Premium badge
+    var editLocked = false
     let onOpen: () -> Void
     let onEdit: () -> Void
     let onRetry: () -> Void
@@ -740,9 +742,12 @@ struct ResumePreviewCard: View {
 
     private var editButton: some View {
         Button(action: onEdit) {
-            Label("Edit what's included", systemImage: "slider.horizontal.3")
-                .font(.footnote.weight(.semibold))
-                .foregroundColor(AppTheme.accent)
+            HStack(spacing: 6) {
+                Label("Edit what's included", systemImage: "slider.horizontal.3")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(AppTheme.accent)
+                if editLocked { PremiumBadge() }
+            }
         }
     }
 
