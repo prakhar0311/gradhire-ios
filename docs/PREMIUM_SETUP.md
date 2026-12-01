@@ -5,16 +5,20 @@ pass. No secret values belong in this file or in Git.
 
 ## 1. Supabase (project "gradhire")
 
-1. From `gradhire-backend/`, run `supabase db push`. It applies
-   `20261130000012_subscriptions.sql`, which:
-   - adds the plan limits to `resume_limits`: `free` 1/3/5, `premium` 3/10/100, `guest` 1 per session;
-   - creates `entitlements`, `monthly_usage` and `revenuecat_events`;
-   - updates the saved-resume trigger;
-   - marks every account that exists **at that moment** as eligible for the 7-day free week.
-2. Push the migration **before** the app update ships. The free week starts
-   the first time a user opens the new app version, not when you push.
-3. To change any limit later, edit `resume_limits` in Table editor. The
-   backend picks it up within a minute; no deploy or app update.
+There are two migrations, pushed at different times.
+
+1. `20261130000012_subscriptions.sql` (**already pushed**):
+   - plan limits in `resume_limits` (free optimizations 5, premium 3/10/100, guest 1 per session);
+   - the `entitlements`, `monthly_usage` and `revenuecat_events` tables;
+   - the plan-aware saved-resume trigger;
+   - the 7-day free week for every account that existed when it ran.
+
+   The free saved-resume limit stays at 3/10 for now, and an account whose free week hasn't started yet gets Premium room. Nobody on the current App Store version loses anything.
+2. `20261201000013_free_plan_limits.sql`: lowers the free plan to 1 resume and 3 tailored versions. **Push it at release**, together with the backend deploy:
+   ```bash
+   supabase db push
+   ```
+3. To change any limit later, edit `resume_limits` in Table editor. The backend picks it up within a minute; no deploy or app update.
 
 ## 2. Backend (Render)
 
