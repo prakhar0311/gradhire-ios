@@ -8,6 +8,9 @@ final class APIService {
     /// The signed-in user's access token (nil for guests). Sent with
     /// requests whose result depends on the user's plan.
     var accessToken: () async -> String? = { nil }
+    /// Called on every plan limit or Premium-only refusal, so the whole app
+    /// picks up the user's real plan at once
+    var onPlanError: (PlanLimitError) -> Void = { _ in }
     
     // MARK: - Shared Session (Production Config)
     
@@ -45,10 +48,12 @@ final class APIService {
     func analyzeResume(
         resumeText: String,
         jobDescription: String,
+        job: Job? = nil,
         account: AnalysisAccount?
     ) async throws -> AnalysisStart {
         let data = try await postAnalysis(
-            to: APIConstants.resumeAnalysis, resumeText: resumeText, jobDescription: jobDescription, account: account
+            to: APIConstants.resumeAnalysis, resumeText: resumeText, jobDescription: jobDescription, job: job,
+            account: account
         )
         do {
             var start = try Self.analysisDecoder.decode(AnalysisStart.self, from: data)
@@ -66,10 +71,12 @@ final class APIService {
     func optimizeResume(
         resumeText: String,
         jobDescription: String,
+        job: Job? = nil,
         account: AnalysisAccount?
     ) async throws -> OptimizationOutcome {
         let data = try await postAnalysis(
-            to: APIConstants.resumeOptimizeV2, resumeText: resumeText, jobDescription: jobDescription, account: account
+            to: APIConstants.resumeOptimizeV2, resumeText: resumeText, jobDescription: jobDescription, job: job,
+            account: account
         )
         do {
             var outcome = try Self.analysisDecoder.decode(OptimizationOutcome.self, from: data)
@@ -123,7 +130,7 @@ final class APIService {
 
         guard let http = response as? HTTPURLResponse else { throw JobAPIError.invalidResponse }
         guard (200...299).contains(http.statusCode) else {
-            if let planError = PlanLimitError(response: http, data: data) { throw planError }
+            if let planError = planLimitError(http, data) { throw planError }
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let detail = json?["detail"] as? String
             if http.statusCode == 422, json?["overflow_lines"] != nil, let detail {
@@ -163,6 +170,7 @@ final class APIService {
         to endpoint: String,
         resumeText: String,
         jobDescription: String,
+        job: Job?,
         account: AnalysisAccount?,
         extraBody: [String: Any] = [:]
     ) async throws -> Data {
@@ -172,6 +180,12 @@ final class APIService {
             "resume_text": resumeText,
             "job_description": jobDescription
         ]
+        if let job {
+            // A summary that lists no requirements is tailored to the role's usual ones
+            body["job_title"] = String(job.title.prefix(200))
+            body["job_company"] = String(job.company.prefix(200))
+            if let type = job.contractTime { body["job_type"] = String(type.prefix(40)) }
+        }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.httpMethod = "POST"
         request.timeoutInterval = APIConstants.requestTimeout
@@ -199,7 +213,7 @@ final class APIService {
 
         guard let http = response as? HTTPURLResponse else { throw JobAPIError.invalidResponse }
         guard (200...299).contains(http.statusCode) else {
-            if let planError = PlanLimitError(response: http, data: data) {
+            if let planError = planLimitError(http, data) {
                 Telemetry.log(.limitReached(limit: planError.limit == .fairUse ? .fairUse : .optimizations))
                 throw planError
             }
@@ -225,10 +239,11 @@ final class APIService {
         _ skills: [String],
         resumeText: String,
         jobDescription: String,
+        job: Job? = nil,
         account: AnalysisAccount?
     ) async throws -> OptimizationOutcome {
         let data = try await postAnalysis(
-            to: APIConstants.resumeConfirmSkills, resumeText: resumeText, jobDescription: jobDescription,
+            to: APIConstants.resumeConfirmSkills, resumeText: resumeText, jobDescription: jobDescription, job: job,
             account: account, extraBody: ["confirmed": skills.prefix(10).map { ["name": $0] }]
         )
         do {
@@ -302,11 +317,18 @@ final class APIService {
         }
         guard let http = response as? HTTPURLResponse else { throw JobAPIError.invalidResponse }
         guard (200...299).contains(http.statusCode) else {
-            if let planError = PlanLimitError(response: http, data: data) { throw planError }
+            if let planError = planLimitError(http, data) { throw planError }
             let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
             throw JobAPIError.server(detail ?? "Something went wrong (error \(http.statusCode)). Please try again.")
         }
         return data
+    }
+
+    /// A plan limit or Premium-only refusal (nil for any other error)
+    private func planLimitError(_ http: HTTPURLResponse, _ data: Data) -> PlanLimitError? {
+        guard let error = PlanLimitError(response: http, data: data) else { return nil }
+        onPlanError(error)
+        return error
     }
 
     // MARK: - Upload Resume

@@ -78,11 +78,7 @@ struct HomeView: View {
     @ViewBuilder
     private var dashboardSections: some View {
         GraceNoticeCard()
-        ResumeCardSection(
-            readiness: readiness,
-            readinessLoading: readinessLoading,
-            isSignedIn: isSignedIn
-        )
+        ResumeCardSection(isSignedIn: isSignedIn)
         if isSignedIn {
             // Premium is only offered once the user has a resume and matches
             PlanCard(canOffer: resumeManager.hasResume && !matches.isEmpty)
@@ -152,28 +148,6 @@ struct HomeView: View {
                 .sorted { $0.score > $1.score }
                 .prefix(3)
         )
-    }
-
-    /// The average of the top 10 quick-match scores (same as the backend).
-    private var readiness: Int? {
-        if matchedJobs.hasLoaded {
-            let top = matchedJobs.jobs.compactMap(\.matchScore).sorted(by: >).prefix(10)
-            guard !top.isEmpty else { return nil }
-            return Int((Double(top.reduce(0, +)) / Double(top.count)).rounded())
-        }
-        // The stored value, for the active saved resume only (an original's
-        // is the quick-match average; a tailored version's is a job score)
-        guard isSignedIn, let active = resumeManager.activeResume, active.kind == .original else { return nil }
-        return active.readinessScore
-    }
-
-    private var readinessLoading: Bool {
-        readiness == nil && matchedJobs.hasResume && !matchedJobs.hasLoaded && !isFailed(matchedJobs.state)
-    }
-
-    private func isFailed(_ state: JobsLoadState) -> Bool {
-        if case .failed = state { return true }
-        return false
     }
 
     // MARK: Greeting
@@ -261,8 +235,6 @@ enum MatchesPhase {
 
 private struct ResumeCardSection: View {
 
-    let readiness: Int?
-    let readinessLoading: Bool
     let isSignedIn: Bool
 
     // Everything here comes from ResumeManager, the same source as "Your
@@ -284,15 +256,13 @@ private struct ResumeCardSection: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                     : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
                 layout {
-                    VStack(spacing: 4) {
-                        DarkMatchRing(score: readiness ?? 0, size: 64, lineWidth: 6, isLoading: readinessLoading)
-                            .opacity(readiness == nil && !readinessLoading ? 0.35 : 1)
-                        Text("Quick match")
-                            .font(.caption2)
-                            .foregroundColor(AppTheme.textTertiary)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(readiness.map { "Quick match \($0) out of 100" } ?? "Quick match not available yet")
+                    // Same style as the resumes in "Your saved resumes"
+                    Image(systemName: "doc.text.fill")
+                        .font(.title3)
+                        .foregroundColor(AppTheme.teal)
+                        .frame(width: 48, height: 48)
+                        .background(AppTheme.tealSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title)
@@ -316,11 +286,6 @@ private struct ResumeCardSection: View {
                     router.show(.resume)
                 }
                 .padding(.top, 4)
-
-                Text("Quick match is the average match of your top 10 jobs. Tailor your resume for a job to see its detailed score.")
-                    .font(.caption)
-                    .foregroundColor(AppTheme.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
 
             } else if isSignedIn && resumeManager.availability == .loading {
                 SkeletonLines(count: 3)
@@ -726,15 +691,16 @@ private struct SkillGapsContainer: View {
     }
 
     private func load() async {
-        guard let resumeId, case .loaded = phase, let token = await store.accessToken() else { return }
+        await store.refreshIfPlanEnded()
+        guard store.isPremium, let resumeId, case .loaded = phase, let token = await store.accessToken() else { return }
         do {
             insights = try await APIService.shared.skillGaps(resumeId: resumeId, accessToken: token)
             failed = false
         } catch is CancellationError {
             return
         } catch let limit as PlanLimitError where limit.code == .premiumRequired {
-            // The plan just ended; show it locked
-            store.refresh()
+            // The plan just ended; the plan refresh this triggered shows it locked
+            return
         } catch {
             failed = true
         }

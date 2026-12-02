@@ -370,7 +370,7 @@ struct AccountPlanSection: View {
                 } label: {
                     HStack(spacing: 6) {
                         if store.busy == .restoring { ProgressView().controlSize(.small) }
-                        Text("Restore Purchases")
+                        Text(store.busy == .restoring ? "Restoring…" : "Restore Purchases")
                     }
                 }
                 .disabled(store.busy != nil)
@@ -382,7 +382,7 @@ struct AccountPlanSection: View {
         .card(padding: 16, cornerRadius: 18)
         .manageSubscriptionsSheet(isPresented: $showsManage)
         .alert(item: $store.alert) { alert in
-            Alert(title: Text(alert.title), message: Text(alert.message), dismissButton: .default(Text("OK")))
+            storeAlert(alert, store: store)
         }
         .onChange(of: showsManage) { _, showing in
             // Changes made there come back through RevenueCat; refresh anyway
@@ -400,6 +400,21 @@ struct AccountPlanSection: View {
         if store.isPremium { return "Unlimited optimizations" }
         return store.usageLine ?? "\(store.freeOptimizations) optimizations a month"
     }
+}
+
+// MARK: - Store Alerts
+
+/// A purchase or restore result; a failed restore offers Retry.
+func storeAlert(_ alert: SubscriptionStore.Alert, store: SubscriptionStore, onClose: @escaping () -> Void = {}) -> Alert {
+    guard alert.offersRetry else {
+        return Alert(title: Text(alert.title), message: Text(alert.message), dismissButton: .default(Text("OK"), action: onClose))
+    }
+    return Alert(
+        title: Text(alert.title),
+        message: Text(alert.message),
+        primaryButton: .default(Text("Retry")) { Task { await store.restore() } },
+        secondaryButton: .cancel(onClose)
+    )
 }
 
 // MARK: - Optimize: Limit Card

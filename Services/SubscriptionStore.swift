@@ -182,6 +182,8 @@ protocol PurchasesClient: AnyObject {
     var isConfigured: Bool { get }
     func logIn(_ userId: String) async throws -> StoreState
     func logOut() async
+    /// Read from RevenueCat now, not from its cache (which can still show an
+    /// ended subscription for a few minutes)
     func currentState() async throws -> StoreState
     func plans() async throws -> [PlanOption]
     func purchase(_ plan: PlanOption) async throws -> PurchaseResult
@@ -228,7 +230,7 @@ final class RevenueCatClient: PurchasesClient {
 
     func currentState() async throws -> StoreState {
         guard isConfigured else { throw StoreError.notConfigured }
-        return Self.state(try await Purchases.shared.customerInfo())
+        return Self.state(try await Purchases.shared.customerInfo(fetchPolicy: .fetchCurrent))
     }
 
     func plans() async throws -> [PlanOption] {
@@ -400,6 +402,8 @@ final class SubscriptionStore: ObservableObject {
     struct Alert: Identifiable, Equatable {
         let title: String
         let message: String
+        /// A failed restore: offer to try again
+        var offersRetry = false
         var id: String { title + message }
     }
 
@@ -444,8 +448,22 @@ final class SubscriptionStore: ObservableObject {
     var isSignedIn: Bool { userId != nil }
     /// Premium from the App Store at once, or from the server (subscription
     /// or the grace period)
-    var isPremium: Bool { isSignedIn && (store.premium || status?.isPremium == true) }
-    var isInGrace: Bool { status?.grace?.active == true && !store.premium && status?.subscription?.active != true }
+    var isPremium: Bool { isSignedIn && (storePremium || status?.isPremium == true) }
+    var isInGrace: Bool { status?.grace?.active == true && !storePremium && status?.subscription?.active != true }
+
+    /// The App Store's Premium, unless its end date has already passed
+    private var storePremium: Bool {
+        store.premium && (store.expiresAt.map { $0 > Date() } ?? true)
+    }
+
+    /// The plan shown says Premium, but its end date has passed: it's out of date
+    var planHasEnded: Bool {
+        let now = Date()
+        if store.premium, let ends = store.expiresAt, ends <= now { return true }
+        if status?.subscription?.active == true, let ends = status?.subscription?.expiresAt, ends <= now { return true }
+        if status?.grace?.active == true, let ends = status?.grace?.endsAt, ends <= now { return true }
+        return false
+    }
     var canPurchase: Bool { client.isConfigured }
 
     func limits(_ plan: String) -> PlanStatus.Limits? { status?.limits[plan] }
@@ -511,7 +529,7 @@ final class SubscriptionStore: ObservableObject {
             return "You've used your \(freeOptimizations) free optimizations this month. Upgrade for unlimited, or wait until \(resetDateText)"
         case .savedResumes:
             let premium = limits("premium")
-            return "Save up to \(premium?.maxOriginals ?? 3) resumes and \(premium?.maxVersions ?? 10) tailored versions with Premium"
+            return "Save up to \(premium?.maxOriginals ?? 4) resumes and \(premium?.maxVersions ?? 10) tailored versions with Premium"
         case .dashboard, .account, .graceNotice:
             return "Unlimited optimizations and every tool to tailor your resume"
         }
@@ -567,17 +585,26 @@ final class SubscriptionStore: ObservableObject {
         refresh()
     }
 
-    /// Launch and return to the foreground: plan, usage and App Store state.
+    /// Launch, return to the foreground and any plan refusal from the
+    /// server: plan, usage and App Store state.
     func refresh() {
         refreshTask?.cancel()
         guestOptimizationsUsed = loadGuestUsage()
-        refreshTask = Task { [weak self] in
-            guard let self else { return }
-            if self.isSignedIn, self.client.isConfigured, let state = try? await self.client.currentState() {
-                self.store = state
-            }
-            await self.loadStatus()
+        refreshTask = Task { [weak self] in await self?.reload() }
+    }
+
+    /// Before a Premium action or a new optimization: reloads only when the
+    /// plan shown has already ended, so the app acts on the real plan.
+    func refreshIfPlanEnded() async {
+        guard planHasEnded else { return }
+        await reload()
+    }
+
+    private func reload() async {
+        if isSignedIn, client.isConfigured, let state = try? await client.currentState() {
+            store = state
         }
+        await loadStatus()
     }
 
     /// After an optimization: the remaining count changed.
@@ -698,15 +725,20 @@ final class SubscriptionStore: ObservableObject {
             store = state
             Telemetry.log(.restoreCompleted)
             await syncWithServer()
+            // Confirmed where the user tapped Restore (the paywall closes
+            // when this is dismissed)
             if state.premium {
-                paywall = nil
-                notice = "Purchases restored. Premium is active."
+                alert = Alert(title: "Purchases restored", message: "Premium is active.")
                 return true
             }
-            alert = Alert(title: "No subscription found", message: "There's no active GradHire Premium subscription on this Apple ID.")
+            alert = Alert(title: "No subscription found", message: "No active subscription found for this Apple ID.")
             return false
         } catch {
-            alert = Alert(title: "Couldn't restore purchases", message: (error as? LocalizedError)?.errorDescription ?? "Please try again.")
+            alert = Alert(
+                title: "Couldn't restore purchases",
+                message: (error as? LocalizedError)?.errorDescription ?? "Please check your connection and try again.",
+                offersRetry: true
+            )
             return false
         }
     }
@@ -773,13 +805,15 @@ final class SubscriptionStore: ObservableObject {
         return decoder
     }()
 
-    /// The server refused an optimization: free users see the paywall,
-    /// Premium users a fair-use message.
+    /// The server refused an optimization. Its answer decides, not the plan
+    /// shown here (which can be out of date): the free limit opens the
+    /// paywall once the real plan has loaded; fair use only shows its card.
     func optimizationRefused(_ error: PlanLimitError) {
-        Task { await loadStatus() }
-        // Premium users get the fair-use card on the Optimize screen instead
-        if error.limit != .fairUse && !isPremium {
-            showPaywall(.optimizations)
+        guard error.limit == .optimizations else { return }
+        let reloading = refreshTask
+        Task { [weak self] in
+            await reloading?.value
+            self?.showPaywall(.optimizations)
         }
     }
 

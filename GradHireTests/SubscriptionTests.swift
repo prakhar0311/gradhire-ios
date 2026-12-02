@@ -10,6 +10,7 @@ private final class FakePurchases: PurchasesClient {
     var state = StoreState.none
     var nextPurchase: Result<PurchaseResult, StoreError> = .success(.cancelled)
     var restored = StoreState.none
+    var restoreFails = false
     var plansToReturn: [PlanOption] = []
     private(set) var loggedIn: [String] = []
     private(set) var loggedOut = 0
@@ -19,7 +20,10 @@ private final class FakePurchases: PurchasesClient {
     func currentState() async throws -> StoreState { state }
     func plans() async throws -> [PlanOption] { plansToReturn }
     func purchase(_ plan: PlanOption) async throws -> PurchaseResult { try nextPurchase.get() }
-    func restore() async throws -> StoreState { restored }
+    func restore() async throws -> StoreState {
+        if restoreFails { throw StoreError.network }
+        return restored
+    }
     func stateUpdates() -> AsyncStream<StoreState> { AsyncStream { $0.finish() } }
 }
 
@@ -46,8 +50,8 @@ private final class FakePlans: PlanService {
 }
 
 private let limits: [String: PlanStatus.Limits] = [
-    "free": .init(maxOriginals: 1, maxVersions: 3, optimizations: 5, unlimited: false),
-    "premium": .init(maxOriginals: 3, maxVersions: 10, optimizations: 100, unlimited: true),
+    "free": .init(maxOriginals: 2, maxVersions: 6, optimizations: 5, unlimited: false),
+    "premium": .init(maxOriginals: 4, maxVersions: 10, optimizations: 100, unlimited: true),
     "guest": .init(maxOriginals: 0, maxVersions: 0, optimizations: 1, unlimited: false),
 ]
 
@@ -140,7 +144,7 @@ struct SubscriptionStoreTests {
         #expect(!store.isPremium)
         #expect(store.usageLine == "3 of 5 free optimizations left this month")
         #expect(store.freeOptimizationsLeft == 3)
-        #expect(store.resumeLimits == ResumeLimits(maxOriginals: 1, maxVersions: 3))
+        #expect(store.resumeLimits == ResumeLimits(maxOriginals: 2, maxVersions: 6))
         #expect(store.message(for: .optimizations).contains("5 free optimizations"))
         #expect(store.message(for: .optimizations).contains("1 January"))
     }
@@ -150,7 +154,7 @@ struct SubscriptionStoreTests {
         #expect(store.isPremium)
         #expect(store.usageLine == "Unlimited optimizations with Premium")
         #expect(store.freeOptimizationsLeft == nil)
-        #expect(store.resumeLimits == ResumeLimits(maxOriginals: 3, maxVersions: 10))
+        #expect(store.resumeLimits == ResumeLimits(maxOriginals: 4, maxVersions: 10))
         store.featureTapped(.skillsChecklist)
         #expect(store.paywall == nil)
     }
@@ -160,7 +164,7 @@ struct SubscriptionStoreTests {
         let features: [PremiumFeature] = [.skillsChecklist, .editIncluded, .skillGaps, .optimizations, .savedResumes]
         let messages = Set(features.map(store.message(for:)))
         #expect(messages.count == features.count)
-        #expect(store.message(for: .savedResumes) == "Save up to 3 resumes and 10 tailored versions with Premium")
+        #expect(store.message(for: .savedResumes) == "Save up to 4 resumes and 10 tailored versions with Premium")
         store.featureTapped(.editIncluded)
         #expect(store.paywall?.feature == .editIncluded)
     }
@@ -199,7 +203,59 @@ struct SubscriptionStoreTests {
     @Test func restoreWithNothingToRestoreSaysSo() async {
         let store = await signedInStore(FakePlans(status()))
         #expect(await store.restore() == false)
-        #expect(store.alert?.title == "No subscription found")
+        #expect(store.alert?.message == "No active subscription found for this Apple ID.")
+        #expect(store.alert?.offersRetry == false)
+    }
+
+    @Test func restoreConfirmsPremiumOrOffersRetry() async {
+        let purchases = FakePurchases()
+        let store = await signedInStore(FakePlans(status()), purchases: purchases)
+        purchases.restoreFails = true
+        #expect(await store.restore() == false)
+        #expect(store.alert?.offersRetry == true)
+        #expect(store.busy == nil)
+
+        purchases.restoreFails = false
+        purchases.restored = StoreState(premium: true, expiresAt: .distantFuture, willRenew: true, productId: "m", isTrial: false)
+        #expect(await store.restore())
+        #expect(store.alert?.title == "Purchases restored")
+        #expect(store.alert?.message == "Premium is active.")
+        #expect(store.isPremium)
+    }
+
+    @Test func anEndedSubscriptionIsntPremiumAndIsReloadedBeforeUse() async {
+        let purchases = FakePurchases()
+        // RevenueCat's cache still says Premium, but its end date has passed
+        purchases.state = StoreState(premium: true, expiresAt: Date().addingTimeInterval(-60), willRenew: false,
+                                     productId: "m", isTrial: false)
+        let store = await signedInStore(FakePlans(status()), purchases: purchases)
+        #expect(!store.isPremium)
+        #expect(store.planHasEnded)
+
+        purchases.state = .none
+        await store.refreshIfPlanEnded()
+        #expect(!store.planHasEnded)
+    }
+
+    @Test func theServersLimitDecidesTheMessageNotTheCachedPlan() async throws {
+        let plans = FakePlans(status(plan: "premium"))
+        let store = await signedInStore(plans)
+        #expect(store.isPremium)
+
+        // Premium ended on the server; the app still shows Premium
+        plans.status = status(plan: "free", used: 5)
+        let freeLimit = PlanLimitError(code: .limitReached, message: "Out", limit: .optimizations)
+        store.refresh()                      // what any plan refusal triggers
+        store.optimizationRefused(freeLimit)
+        for _ in 0..<50 where store.paywall == nil { try await Task.sleep(nanoseconds: 20_000_000) }
+        #expect(!store.isPremium)
+        #expect(store.paywall?.feature == .optimizations)
+
+        // Fair use never opens the paywall
+        store.paywall = nil
+        store.optimizationRefused(PlanLimitError(code: .limitReached, message: "Fair use", limit: .fairUse))
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(store.paywall == nil)
     }
 
     @Test func savingsComeFromRealPrices() async {

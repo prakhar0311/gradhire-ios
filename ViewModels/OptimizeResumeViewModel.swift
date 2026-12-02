@@ -67,6 +67,10 @@ final class OptimizeResumeViewModel: ObservableObject {
     @Published private(set) var isConfirmingSkills = false
     @Published private(set) var skillsError: String?
 
+    /// Redoing a result made from the role's usual requirements (the listing
+    /// had none) with pasted ones: free, so no plan check
+    private(set) var isRedoingBriefListing = false
+
     /// Set by the view: the plan check before a new optimization
     var gate: () async -> Gate = { .allowed }
     /// Called once per new result (not a reopened one), to update usage
@@ -164,6 +168,7 @@ final class OptimizeResumeViewModel: ObservableObject {
     ) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        isRedoingBriefListing = outcome?.requirementsInferred == true
         pastedRequirements = String(trimmed.prefix(Self.maxPastedCharacters))
         start(resumeText: resumeText, isConnected: isConnected, account: account)
     }
@@ -215,7 +220,7 @@ final class OptimizeResumeViewModel: ObservableObject {
                 }
                 let accountInfo = await account()
                 let started = try await APIService.shared.analyzeResume(
-                    resumeText: resumeText, jobDescription: jobDescription, account: accountInfo
+                    resumeText: resumeText, jobDescription: jobDescription, job: job, account: accountInfo
                 )
                 guard !Task.isCancelled else { return }
                 analysis = started.analysis
@@ -229,7 +234,7 @@ final class OptimizeResumeViewModel: ObservableObject {
 
                 phase = .rewriting
                 let result = try await APIService.shared.optimizeResume(
-                    resumeText: resumeText, jobDescription: jobDescription, account: accountInfo
+                    resumeText: resumeText, jobDescription: jobDescription, job: job, account: accountInfo
                 )
                 guard !Task.isCancelled else { return }
                 Self.cache[key] = result
@@ -276,7 +281,7 @@ final class OptimizeResumeViewModel: ObservableObject {
         defer { isConfirmingSkills = false }
         do {
             let result = try await APIService.shared.confirmSkills(
-                names, resumeText: resumeText, jobDescription: jobText, account: await account()
+                names, resumeText: resumeText, jobDescription: jobText, job: job, account: await account()
             )
             if let cacheKey { Self.cache[cacheKey] = result }
             includeChoice = nil

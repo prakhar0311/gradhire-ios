@@ -57,8 +57,8 @@ nonisolated struct ResumeLimits: Codable, Sendable, Equatable {
     var maxOriginals: Int
     var maxVersions: Int
 
-    /// Used until the server's values load (same as the database default).
-    static let standard = ResumeLimits(maxOriginals: 3, maxVersions: 10)
+    /// Used until the server's values load (the free plan's, as in the database).
+    static let standard = ResumeLimits(maxOriginals: 2, maxVersions: 6)
 
     enum CodingKeys: String, CodingKey {
         case maxOriginals = "max_originals"

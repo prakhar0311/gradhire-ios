@@ -357,6 +357,16 @@ struct ScreenshotHarness {
         try await Snapshot.capture("requirements-missing", height: 900, app.wrap(card))
     }
 
+    @Test func briefListingNote() async throws {
+        let app = App()
+        let note = ScrollView {
+            BriefListingNote(job: optimizeJob, onAdd: {})
+                .padding(16)
+        }
+        .background(AppBackground())
+        try await Snapshot.capture("brief-listing", height: 500, app.wrap(note))
+    }
+
     @Test func pasteRequirements() async throws {
         let app = App()
         try await Snapshot.capture("paste-requirements", height: 900, app.wrap(PasteRequirementsSheet { _ in }))
@@ -442,7 +452,7 @@ struct ScreenshotHarness {
                 SkillsChecklistCard(skills: skills, isWorking: false, errorMessage: nil) { _ in }
                 ResumePreviewCard(state: .failed("Preview"), editLocked: true, onOpen: {}, onEdit: {}, onRetry: {})
                 OptimizeLimitCard(icon: "person.crop.circle.badge.plus", title: "Sign in to continue",
-                                  message: "Guests get 1 optimization each time they open GradHire. Sign in for 5 free optimizations every month.",
+                                  message: "Guests get 1 optimization a month. Sign in for 5 free optimizations every month.",
                                   buttonTitle: "Sign in to continue") {}
             }
             .padding(16)
@@ -506,8 +516,8 @@ private final class SamplePlans: PlanService {
             usage: .init(optimizationsUsed: used, optimizationsLimit: limit, unlimited: plan == "premium",
                          remaining: max(limit - used, 0), resetsAt: Date().addingTimeInterval(12 * 86_400)),
             limits: [
-                "free": .init(maxOriginals: 1, maxVersions: 3, optimizations: 5, unlimited: false),
-                "premium": .init(maxOriginals: 3, maxVersions: 10, optimizations: 100, unlimited: true),
+                "free": .init(maxOriginals: 2, maxVersions: 6, optimizations: 5, unlimited: false),
+                "premium": .init(maxOriginals: 4, maxVersions: 10, optimizations: 100, unlimited: true),
                 "guest": .init(maxOriginals: 0, maxVersions: 0, optimizations: 1, unlimited: false),
             ],
             guestOptimizationsPerSession: 1

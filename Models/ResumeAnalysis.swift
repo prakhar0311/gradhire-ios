@@ -66,6 +66,9 @@ struct OptimizationOutcome: Decodable, Equatable {
     let changes: OutcomeChanges?
     /// "Add REST APIs and Unit Testing to reach about 79"
     let potential: ScorePotential?
+    /// The job's listing named no requirements, so the resume was tailored
+    /// to the role's usual ones
+    var requirementsInferred: Bool? = nil
 
     /// The optimized resume exactly as returned, sent back on download so
     /// the PDF is the same resume that was scored.
@@ -77,7 +80,7 @@ struct OptimizationOutcome: Decodable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case keywords, missingSkills, scoreBefore, scoreAfter, improved, message, bullets, optimizedResumeText, changes
-        case potential
+        case potential, requirementsInferred
     }
 }
 

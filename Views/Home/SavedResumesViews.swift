@@ -259,10 +259,6 @@ struct SavedResumeRow: View {
             ProgressView()
                 .tint(AppTheme.accent)
                 .frame(width: 32, height: 32)
-        } else if !resume.isVersion, !typeSize.isAccessibilitySize, let score = resume.readinessScore {
-            // Originals only: a tailored version's score is for one job
-            DarkMatchRing(score: score, size: 32, lineWidth: 3)
-                .accessibilityLabel("Readiness \(score)")
         }
     }
 

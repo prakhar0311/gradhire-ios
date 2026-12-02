@@ -68,13 +68,14 @@ struct PaywallView: View {
             if selectedId == nil { selectedId = defaultPlan?.id }
         }
         .onChange(of: store.isPremium) { _, premium in
-            if premium { purchased = true; dismiss() }
+            // A restore confirms first; the paywall closes with that alert
+            if premium { purchased = true; if store.busy != .restoring { dismiss() } }
         }
         .onDisappear {
             if !purchased && !store.isPremium { Telemetry.log(.paywallDismissed(source: feature)) }
         }
         .alert(item: $store.alert) { alert in
-            Alert(title: Text(alert.title), message: Text(alert.message), dismissButton: .default(Text("OK")))
+            storeAlert(alert, store: store) { if store.isPremium { dismiss() } }
         }
         .interactiveDismissDisabled(store.busy != nil)
     }
@@ -116,7 +117,7 @@ struct PaywallView: View {
             ("checklist.checked", "\u{201C}Do you have these skills?\u{201D} checklist with re-scoring"),
             ("slider.horizontal.3", "Edit what's included on your one-page PDF"),
             ("chart.bar.xaxis", "Skill gap insights across your matches"),
-            ("tray.full", "Save \(premium?.maxOriginals ?? 3) resumes and \(premium?.maxVersions ?? 10) tailored versions"),
+            ("tray.full", "Save \(premium?.maxOriginals ?? 4) resumes and \(premium?.maxVersions ?? 10) tailored versions"),
         ]
         return VStack(alignment: .leading, spacing: 12) {
             ForEach(rows, id: \.1) { icon, text in
@@ -217,7 +218,7 @@ struct PaywallView: View {
             } label: {
                 HStack(spacing: 6) {
                     if store.busy == .restoring { ProgressView().controlSize(.small).tint(AppTheme.accent) }
-                    Text("Restore Purchases")
+                    Text(store.busy == .restoring ? "Restoring…" : "Restore Purchases")
                 }
                 .font(.subheadline.weight(.semibold))
                 .foregroundColor(AppTheme.accent)

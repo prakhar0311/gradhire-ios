@@ -489,6 +489,60 @@ struct RequirementsMissingCard: View {
     }
 }
 
+// MARK: Brief Listing
+
+/// The job's listing named no requirements, so the resume was tailored to
+/// the role in general. Adding them from the full posting is optional.
+struct BriefListingNote: View {
+    let job: Job
+    let onAdd: () -> Void
+
+    @State private var postingURL: URL?
+
+    var body: some View {
+        OptimizeCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "info.circle.fill")
+                        .font(.body)
+                        .foregroundColor(AppTheme.accent)
+                        .accessibilityHidden(true)
+                    Text("This job's listing is brief, so we tailored your resume to the role in general. For a more precise match, add the requirements from the full posting.")
+                        .font(.subheadline)
+                        .foregroundColor(AppTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { buttons }
+                    VStack(alignment: .leading, spacing: 10) { buttons }
+                }
+            }
+        }
+        .sheet(item: $postingURL) { url in
+            SafariView(url: url)
+        }
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        Button(action: onAdd) {
+            Label("Add requirements", systemImage: "plus")
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        if let url = ApplyLinkButton<Text>.applyURL(job.applyURL) {
+            Button {
+                postingURL = url
+            } label: {
+                Label("View full posting", systemImage: "safari")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(AppTheme.accent)
+            }
+            .frame(minHeight: 44)
+        }
+    }
+}
+
 /// Paste the requirements from the full posting.
 struct PasteRequirementsSheet: View {
     let onSubmit: (String) -> Void

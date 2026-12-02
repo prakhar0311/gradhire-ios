@@ -14,11 +14,12 @@ There are two migrations, pushed at different times.
    - the 7-day free week for every account that existed when it ran.
 
    The free saved-resume limit stays at 3/10 for now, and an account whose free week hasn't started yet gets Premium room. Nobody on the current App Store version loses anything.
-2. `20261201000013_free_plan_limits.sql`: lowers the free plan to 1 resume and 3 tailored versions. **Push it at release**, together with the backend deploy:
+2. `20261202000014_separate_premium_usage.sql`: counts free and Premium optimizations separately (`monthly_usage.premium_used`), so optimizations made on Premium never use up the free 5. **Push it before the backend with this change deploys** (Render deploys on every push to `main`). It only adds things, so the running backend keeps working.
+3. `20261201000013_free_plan_limits.sql`: saved resumes become free 2 + 6 tailored versions, Premium 4 + 10. **Push it at release** (the current App Store version reads these limits). Until then, push 14 alone by moving 13 out of `supabase/migrations` for that push:
    ```bash
    supabase db push
    ```
-3. To change any limit later, edit `resume_limits` in Table editor. The backend picks it up within a minute; no deploy or app update.
+4. To change any limit later, edit `resume_limits` in Table editor. The backend picks it up within a minute; no deploy or app update.
 
 ## 2. Backend (Render)
 
@@ -107,7 +108,7 @@ On a device, sign in to the sandbox tester under **Settings > Developer > Sandbo
 - [ ] Skills checklist (Optimize screen): Premium badge; tapping it says "Confirm skills you have and watch your score update with Premium".
 - [ ] "Edit what's included": badge; "Choose exactly what goes on your one-page resume with Premium".
 - [ ] Dashboard Skill Gaps: locked card; "See which skills your matched jobs ask for most with Premium".
-- [ ] Saving a 2nd original resume (or a 4th tailored version): the limit sheet's "Save more with Premium" says "Save up to 3 resumes and 10 tailored versions with Premium".
+- [ ] Saving a 3rd original resume (or a 7th tailored version): the limit sheet's "Save more with Premium" says "Save up to 4 resumes and 10 tailored versions with Premium".
 - [ ] Backend: `/resume/confirm-skills`, `/insights/skill-gaps`, and `/resume/render` with `include` return **403 `premium_required`** for a free user.
 
 ### Paywall
@@ -123,7 +124,7 @@ On a device, sign in to the sandbox tester under **Settings > Developer > Sandbo
 - [ ] Usage shows "Unlimited optimizations with Premium".
 - [ ] Skills checklist: tick a skill → "Add to my resume and re-score" → the score updates.
 - [ ] Skill gaps load on the dashboard; "Edit what's included" opens and regenerates the PDF.
-- [ ] Saved resumes: 3 originals and 10 tailored versions allowed.
+- [ ] Saved resumes: 4 originals and 10 tailored versions allowed.
 - [ ] Supabase `entitlements` row: `is_premium = true`, `environment = SANDBOX`.
 - [ ] Cancel the purchase sheet: nothing changes (`purchase_cancelled` event).
 - [ ] Account shows Premium, "Renews on …", Manage subscription (Apple's sheet) and Restore Purchases.
@@ -133,7 +134,7 @@ On a device, sign in to the sandbox tester under **Settings > Developer > Sandbo
 ### Expiry
 
 - [ ] Sandbox monthly renews every 5 minutes, up to 12 times. Cancel in Manage subscription and wait for expiry.
-- [ ] After it expires (on return to the app), the user is free again. All 3 resumes and 10 versions stay viewable, but saving a new one is refused until under the free limit. Locked features show badges again.
+- [ ] After it expires (on return to the app), the user is free again. All 4 resumes and 10 versions stay viewable, but saving a new one is refused until under the free limit. Locked features show badges again.
 
 ### Guests
 

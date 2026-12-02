@@ -26,6 +26,9 @@ struct GradHireApp: App {
     @State private var countsAsOpen = true
 
     init() {
+        // Before anything reads the stored sign-in
+        LaunchCleanup.signOutAfterReinstall()
+
         // Crashlytics and Analytics (does nothing without GoogleService-Info.plist)
         Telemetry.configure()
 
@@ -53,6 +56,8 @@ struct GradHireApp: App {
         let accessToken: () async -> String? = { await supabase.currentAccess()?.accessToken }
         APIService.shared.accessToken = accessToken
         SubscriptionStore.shared.accessToken = accessToken
+        // A limit or Premium-only refusal: the plan shown is out of date
+        APIService.shared.onPlanError = { _ in SubscriptionStore.shared.refresh() }
 
         let jobSearch = JobSearchViewModel()
         _jobSearch = StateObject(wrappedValue: jobSearch)

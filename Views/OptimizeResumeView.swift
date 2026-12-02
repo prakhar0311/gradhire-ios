@@ -174,15 +174,23 @@ private extension OptimizeResumeView {
             }
 
             if let outcome = viewModel.outcome {
+                if outcome.requirementsInferred == true {
+                    BriefListingNote(job: job) { showsPasteSheet = true }
+                        .entrance(1, visible: revealed)
+                }
+
                 ResumePreviewCard(
                     state: viewModel.preview,
                     editLocked: !store.isPremium,
                     onOpen: { showsFullScreen = true },
                     onEdit: {
-                        if store.isPremium {
-                            showsEditSheet = true
-                        } else {
-                            store.featureTapped(.editIncluded)
+                        Task {
+                            await store.refreshIfPlanEnded()
+                            if store.isPremium {
+                                showsEditSheet = true
+                            } else {
+                                store.featureTapped(.editIncluded)
+                            }
                         }
                     },
                     onRetry: { viewModel.renderPreview() }
@@ -199,6 +207,8 @@ private extension OptimizeResumeView {
                         errorMessage: viewModel.skillsError
                     ) { names in
                         Task {
+                            await store.refreshIfPlanEnded()
+                            guard store.isPremium else { return store.featureTapped(.skillsChecklist) }
                             let refused = await viewModel.confirmSkills(
                                 names, resumeText: resumeManager.resumeText, account: accountInfo
                             )
@@ -237,7 +247,8 @@ private extension OptimizeResumeView {
 
     @ViewBuilder
     func limitCard(_ limit: PlanLimitError) -> some View {
-        if limit.limit == .fairUse || store.isPremium {
+        // The server's answer, never the plan shown here (it can be out of date)
+        if limit.limit == .fairUse {
             OptimizeLimitCard(
                 icon: "hourglass",
                 title: "Fair-use limit reached",
@@ -390,6 +401,9 @@ private extension OptimizeResumeView {
     /// The app's own check before a new optimization (the server checks too).
     /// A result made before is reused without one, so it's never blocked.
     func optimizeGate() async -> OptimizeResumeViewModel.Gate {
+        await store.refreshIfPlanEnded()
+        // Adding the requirements to a brief listing's result is free
+        if viewModel.isRedoingBriefListing { return .allowed }
         if !session.isSignedIn {
             guard store.guestHasOptimizationLeft else {
                 Telemetry.log(.limitReached(limit: .guestOptimizations))

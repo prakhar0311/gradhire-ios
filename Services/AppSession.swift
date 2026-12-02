@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import Security
 
 // MARK: - App Session
 
@@ -351,6 +352,18 @@ enum LaunchCleanup {
 
     private static let versionKey = "launch_cleanup_version"
     private static let currentVersion = 1
+
+    /// iOS keeps the Keychain when the app is deleted, so a reinstall would
+    /// still be signed in. Settings don't survive a delete, and the first
+    /// launch records `versionKey`: without it this is a fresh install, so the old
+    /// sign-in (Supabase session, Google) is removed before anything reads
+    /// it. (Updating from 1.0, which had no sign-in, also lacks it.)
+    static func signOutAfterReinstall(defaults: UserDefaults = .standard) {
+        guard defaults.object(forKey: versionKey) == nil else { return }
+        for itemClass in [kSecClassGenericPassword, kSecClassInternetPassword] {
+            SecItemDelete([kSecClass as String: itemClass] as CFDictionary)
+        }
+    }
 
     /// Runs at every launch. Returns old-version bookmarks to keep in memory
     /// for this session (they're deleted from disk here).
