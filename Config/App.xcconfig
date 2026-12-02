@@ -17,7 +17,7 @@ GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.not-configured
 // Your privacy policy (the same URL as in App Store Connect). Shown on the
 // paywall and in Account; hidden while empty. Write "//" as /$()/, e.g.
 // PRIVACY_POLICY_URL = https:/$()/example.com/privacy
-PRIVACY_POLICY_URL =
+PRIVACY_POLICY_URL = https:/$()/prakhar0311.github.io/gradhire-legal/privacy.html
 
 // RevenueCat public SDK key (Apple). Empty: purchases are off and the
 // paywall says subscriptions aren't available.

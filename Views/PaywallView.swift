@@ -203,37 +203,47 @@ struct PaywallView: View {
         store.plans.first { $0.id == selectedId } ?? defaultPlan
     }
 
-    // MARK: Footer (restore, legal)
+    // MARK: Footer (full renewal terms)
 
     private var footer: some View {
-        VStack(spacing: 10) {
-            Text(renewalTerms)
-                .font(.caption)
-                .foregroundColor(AppTheme.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Button {
-                Task { await store.restore() }
-            } label: {
-                HStack(spacing: 6) {
-                    if store.busy == .restoring { ProgressView().controlSize(.small).tint(AppTheme.accent) }
-                    Text(store.busy == .restoring ? "Restoring…" : "Restore Purchases")
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(AppTheme.accent)
-                .frame(minHeight: 44)
-            }
-            .disabled(store.busy != nil)
-
-            HStack(spacing: 18) {
-                Button("Terms of Use") { openURL(Self.termsURL) }
-                if let privacy = Self.privacyURL {
-                    Button("Privacy Policy") { openURL(privacy) }
-                }
-            }
-            .font(.footnote.weight(.semibold))
+        Text(renewalTerms)
+            .font(.caption)
             .foregroundColor(AppTheme.textSecondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: Restore and Legal (always visible, next to the subscribe button)
+
+    private var restoreAndLegal: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { restoreAndLegalLinks }
+            VStack(spacing: 0) { restoreAndLegalLinks }
+        }
+        .font(.footnote.weight(.semibold))
+    }
+
+    @ViewBuilder
+    private var restoreAndLegalLinks: some View {
+        Button {
+            Task { await store.restore() }
+        } label: {
+            HStack(spacing: 6) {
+                if store.busy == .restoring { ProgressView().controlSize(.small).tint(AppTheme.accent) }
+                Text(store.busy == .restoring ? "Restoring…" : "Restore Purchases")
+            }
+            .foregroundColor(AppTheme.accent)
+            .frame(minHeight: 44)
+        }
+        .disabled(store.busy != nil)
+
+        Button("Terms of Use") { openURL(Self.termsURL) }
+            .foregroundColor(AppTheme.textSecondary)
+            .frame(minHeight: 44)
+        if let privacy = Self.privacyURL {
+            Button("Privacy Policy") { openURL(privacy) }
+                .foregroundColor(AppTheme.textSecondary)
+                .frame(minHeight: 44)
         }
     }
 
@@ -264,10 +274,12 @@ struct PaywallView: View {
                 .foregroundColor(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+
+            restoreAndLegal
         }
         .padding(.horizontal, 20)
         .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.bottom, 2)
         .background(
             Rectangle()
                 .fill(AppTheme.background)

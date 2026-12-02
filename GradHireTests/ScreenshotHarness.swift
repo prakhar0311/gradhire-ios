@@ -392,6 +392,15 @@ struct ScreenshotHarness {
         try await Snapshot.capture("paywall", height: 1300, app.wrap(PaywallView(feature: .optimizations)))
     }
 
+    /// One screen tall (iPhone 17 Pro: 874 pt): Restore, Terms and Privacy
+    /// must show without scrolling.
+    @Test func paywallOneScreen() async throws {
+        let app = App()
+        await usePlan("free", used: 5)
+        let height = CGFloat(Double(Snapshot.environment["SCREENSHOT_HEIGHT"] ?? "") ?? 874)
+        try await Snapshot.capture("paywall-screen", height: height, app.wrap(PaywallView(feature: .optimizations)))
+    }
+
     @Test func paywallNoTrial() async throws {
         let app = App()
         await usePlan("free", trial: false)
