@@ -23,7 +23,7 @@ final class AppSession: ObservableObject {
         case tracker
         case dashboard
         case general
-        /// A guest used this session's free optimization
+        /// A guest used this month's free optimization
         case optimize
         /// A guest tapped a Premium feature: sign in, then the paywall
         case premium

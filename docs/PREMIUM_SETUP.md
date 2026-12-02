@@ -8,7 +8,7 @@ pass. No secret values belong in this file or in Git.
 There are two migrations, pushed at different times.
 
 1. `20261130000012_subscriptions.sql` (**already pushed**):
-   - plan limits in `resume_limits` (free optimizations 5, premium 3/10/100, guest 1 per session);
+   - plan limits in `resume_limits` (free optimizations 5, premium 3/10/100, guest 1 per month on the device);
    - the `entitlements`, `monthly_usage` and `revenuecat_events` tables;
    - the plan-aware saved-resume trigger;
    - the 7-day free week for every account that existed when it ran.
@@ -139,7 +139,7 @@ On a device, sign in to the sandbox tester under **Settings > Developer > Sandbo
 
 - [ ] Continue as guest: one optimization works.
 - [ ] The second new job shows "Sign in to continue" (no paywall).
-- [ ] A relaunch allows one again.
+- [ ] Relaunching (or signing out) doesn't give another one; it comes back on the 1st of the month (IST).
 - [ ] A guest tapping a Premium badge gets the sign-in sheet; after signing in, the paywall opens.
 
 ### Existing users' free week

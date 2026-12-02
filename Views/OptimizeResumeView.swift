@@ -223,7 +223,7 @@ private extension OptimizeResumeView {
             OptimizeLimitCard(
                 icon: "person.crop.circle.badge.plus",
                 title: "Sign in to continue",
-                message: "Guests get \(store.guestOptimizationLimit) optimization each time they open GradHire. Sign in for \(store.freeOptimizations) free optimizations every month.",
+                message: "Guests get \(store.guestOptimizationLimit) optimization a month. Sign in for \(store.freeOptimizations) free optimizations every month.",
                 buttonTitle: "Sign in to continue"
             ) {
                 session.requireAccount(.optimize)

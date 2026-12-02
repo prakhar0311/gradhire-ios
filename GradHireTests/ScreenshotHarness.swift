@@ -368,7 +368,8 @@ struct ScreenshotHarness {
     /// no backend), signed in as the sample user.
     @discardableResult
     private func usePlan(_ plan: String, used: Int = 3, grace: Bool = false, trial: Bool = true) async -> SubscriptionStore {
-        let store = SubscriptionStore(client: SamplePurchases(trial: trial), service: SamplePlans(plan: plan, used: used, grace: grace))
+        let store = SubscriptionStore(client: SamplePurchases(trial: trial), service: SamplePlans(plan: plan, used: used, grace: grace),
+                                      defaults: UserDefaults(suiteName: "ScreenshotHarness.\(UUID().uuidString)")!)
         store.accessToken = { "token" }
         SubscriptionStore.shared = store
         await store.signedIn(sampleUser.id)

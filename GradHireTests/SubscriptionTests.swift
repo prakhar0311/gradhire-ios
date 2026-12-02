@@ -27,12 +27,16 @@ private final class FakePurchases: PurchasesClient {
 private final class FakePlans: PlanService {
     var status: PlanStatus
     var afterSync: PlanStatus?
+    var fails = false
     private(set) var syncs = 0
     private(set) var graceSeen = 0
 
     init(_ status: PlanStatus) { self.status = status }
 
-    func planStatus(accessToken: String?) async throws -> PlanStatus { status }
+    func planStatus(accessToken: String?) async throws -> PlanStatus {
+        if fails { throw URLError(.timedOut) }
+        return status
+    }
     func syncSubscription(accessToken: String) async throws -> PlanStatus {
         syncs += 1
         if let afterSync { status = afterSync }
@@ -68,9 +72,14 @@ private func plan(_ id: String, months: Int, price: Decimal, kind: PlanKind) -> 
                periodText: months == 1 ? "month" : "\(months) months")
 }
 
+/// Empty settings for each test, so nothing carries over between runs
+private func freshDefaults() -> UserDefaults {
+    UserDefaults(suiteName: "SubscriptionTests.\(UUID().uuidString)")!
+}
+
 @MainActor
 private func signedInStore(_ plans: FakePlans, purchases: FakePurchases = FakePurchases()) async -> SubscriptionStore {
-    let store = SubscriptionStore(client: purchases, service: plans)
+    let store = SubscriptionStore(client: purchases, service: plans, defaults: freshDefaults())
     store.accessToken = { "token" }
     await store.signedIn(UUID())
     return store
@@ -212,7 +221,7 @@ struct SubscriptionStoreTests {
 
     @Test func guestsSignInBeforeThePaywall() async throws {
         let plans = FakePlans(status())
-        let store = SubscriptionStore(client: FakePurchases(), service: plans)
+        let store = SubscriptionStore(client: FakePurchases(), service: plans, defaults: freshDefaults())
         store.accessToken = { "token" }
         var asked: PremiumFeature?
         store.requireSignIn = { asked = $0 }
@@ -225,12 +234,47 @@ struct SubscriptionStoreTests {
         #expect(store.paywall?.feature == .skillsChecklist)
     }
 
-    @Test func guestGetsOneOptimizationPerSession() {
-        let store = SubscriptionStore(client: FakePurchases(), service: FakePlans(status()))
+    @Test func guestGetsOneOptimizationPerMonthAcrossLaunches() {
+        let defaults = freshDefaults()
+        let store = SubscriptionStore(client: FakePurchases(), service: FakePlans(status()), defaults: defaults)
         #expect(store.guestHasOptimizationLeft)
         store.recordGuestOptimization()
         #expect(!store.guestHasOptimizationLeft)
         #expect(store.usageLine == "Sign in to keep optimizing")
+
+        // Reopening the app doesn't give another one
+        let relaunched = SubscriptionStore(client: FakePurchases(), service: FakePlans(status()), defaults: defaults)
+        #expect(!relaunched.guestHasOptimizationLeft)
+
+        // A count from an earlier month doesn't apply
+        defaults.set(["month": "2000-1", "used": 1], forKey: "subscription.guestOptimizations")
+        let nextMonth = SubscriptionStore(client: FakePurchases(), service: FakePlans(status()), defaults: defaults)
+        #expect(nextMonth.guestHasOptimizationLeft)
+    }
+
+    @Test func lastPlanShowsAtOnceOnTheNextLaunch() async {
+        let defaults = freshDefaults()
+        let user = UUID()
+        let first = SubscriptionStore(client: FakePurchases(), service: FakePlans(status(used: 3)), defaults: defaults)
+        first.accessToken = { "token" }
+        await first.signedIn(user)
+
+        // The backend can't be reached on the next launch
+        let offline = FakePlans(status())
+        offline.fails = true
+        let next = SubscriptionStore(client: FakePurchases(), service: offline, defaults: defaults)
+        next.accessToken = { "token" }
+        await next.signedIn(user)
+        #expect(next.usageLine == "2 of 5 free optimizations left this month")
+
+        // Not for another account, and not after signing out
+        let other = SubscriptionStore(client: FakePurchases(), service: offline, defaults: defaults)
+        await other.signedIn(UUID())
+        #expect(other.status == nil)
+        next.signedOut()
+        let afterSignOut = SubscriptionStore(client: FakePurchases(), service: offline, defaults: defaults)
+        await afterSignOut.signedIn(user)
+        #expect(afterSignOut.status == nil)
     }
 
     @Test func graceCountsAsPremiumAndItsNoticeShowsOnce() async {

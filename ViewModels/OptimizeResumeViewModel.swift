@@ -21,7 +21,7 @@ final class OptimizeResumeViewModel: ObservableObject {
         case needsRequirements(String)
         /// No optimizations left on the user's plan this month
         case limitReached(PlanLimitError)
-        /// A guest used this session's free optimization
+        /// A guest used this month's free optimization
         case guestLimit
     }
 

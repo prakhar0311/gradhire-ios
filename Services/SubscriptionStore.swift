@@ -7,9 +7,9 @@ import RevenueCat
 /// GET /subscription/status: the user's plan, every plan's limits and this
 /// month's usage. The limits live in one table on the backend, so the app
 /// never hardcodes a number.
-struct PlanStatus: Decodable, Equatable {
+struct PlanStatus: Codable, Equatable {
 
-    struct Limits: Decodable, Equatable {
+    struct Limits: Codable, Equatable {
         let maxOriginals: Int
         let maxVersions: Int
         let optimizations: Int
@@ -17,7 +17,7 @@ struct PlanStatus: Decodable, Equatable {
         let unlimited: Bool
     }
 
-    struct Subscription: Decodable, Equatable {
+    struct Subscription: Codable, Equatable {
         let active: Bool
         let productId: String?
         let expiresAt: Date?
@@ -25,14 +25,14 @@ struct PlanStatus: Decodable, Equatable {
         let periodType: String?
     }
 
-    struct Grace: Decodable, Equatable {
+    struct Grace: Codable, Equatable {
         let active: Bool
         let endsAt: Date?
         let startedNow: Bool
         let showNotice: Bool
     }
 
-    struct Usage: Decodable, Equatable {
+    struct Usage: Codable, Equatable {
         let optimizationsUsed: Int
         let optimizationsLimit: Int
         let unlimited: Bool
@@ -403,14 +403,18 @@ final class SubscriptionStore: ObservableObject {
         var id: String { title + message }
     }
 
-    @Published private(set) var status: PlanStatus?
+    @Published private(set) var status: PlanStatus? {
+        // Kept for the next launch, so the plan shows before the network answers
+        didSet { saveStatus() }
+    }
     @Published private(set) var store: StoreState = .none
     @Published private(set) var plans: [PlanOption] = []
     @Published private(set) var plansState: PlansState = .idle
     @Published var paywall: PaywallRequest?
     @Published private(set) var busy: Busy?
     @Published var alert: Alert?
-    /// Guests: optimizations this app session (memory only)
+    /// Guests: optimizations this month on this device (kept across launches,
+    /// so reopening the app doesn't give another one)
     @Published private(set) var guestOptimizationsUsed = 0
     /// Shown once after a purchase or restore unlocks Premium
     @Published var notice: String?
@@ -422,14 +426,17 @@ final class SubscriptionStore: ObservableObject {
 
     private let client: PurchasesClient
     private let service: PlanService
+    private let defaults: UserDefaults
     private var userId: UUID?
     private var pendingAfterSignIn: PremiumFeature?
     private var updatesTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
 
-    init(client: PurchasesClient, service: PlanService) {
+    init(client: PurchasesClient, service: PlanService, defaults: UserDefaults = .standard) {
         self.client = client
         self.service = service
+        self.defaults = defaults
+        guestOptimizationsUsed = loadGuestUsage()
     }
 
     // MARK: Derived
@@ -531,7 +538,7 @@ final class SubscriptionStore: ObservableObject {
     func signedIn(_ id: UUID) async {
         guard userId != id else { return }
         userId = id
-        status = nil
+        status = cachedStatus(for: id)
         if client.isConfigured, let state = try? await client.logIn(id.uuidString.lowercased()) {
             store = state
         }
@@ -553,7 +560,7 @@ final class SubscriptionStore: ObservableObject {
         store = .none
         paywall = nil
         pendingAfterSignIn = nil
-        guestOptimizationsUsed = 0
+        defaults.removeObject(forKey: Self.statusKey)
         if wasSignedIn {
             Task { await client.logOut() }
         }
@@ -563,6 +570,7 @@ final class SubscriptionStore: ObservableObject {
     /// Launch and return to the foreground: plan, usage and App Store state.
     func refresh() {
         refreshTask?.cancel()
+        guestOptimizationsUsed = loadGuestUsage()
         refreshTask = Task { [weak self] in
             guard let self else { return }
             if self.isSignedIn, self.client.isConfigured, let state = try? await self.client.currentState() {
@@ -719,8 +727,51 @@ final class SubscriptionStore: ObservableObject {
     /// A guest got a new optimization (not a reopened one).
     func recordGuestOptimization() {
         guard !isSignedIn else { return }
-        guestOptimizationsUsed += 1
+        guestOptimizationsUsed = loadGuestUsage() + 1
+        defaults.set(["month": Self.monthKey(), "used": guestOptimizationsUsed], forKey: Self.guestKey)
     }
+
+    /// Resets on the 1st of each month (IST), like the free plan
+    private func loadGuestUsage() -> Int {
+        guard let saved = defaults.dictionary(forKey: Self.guestKey),
+              saved["month"] as? String == Self.monthKey() else { return 0 }
+        return saved["used"] as? Int ?? 0
+    }
+
+    // MARK: Saved Plan
+
+    private struct SavedStatus: Codable {
+        let userId: UUID
+        let status: PlanStatus
+    }
+
+    private static let statusKey = "subscription.planStatus"
+    private static let guestKey = "subscription.guestOptimizations"
+
+    private func cachedStatus(for id: UUID) -> PlanStatus? {
+        guard let data = defaults.data(forKey: Self.statusKey),
+              let saved = try? Self.cacheDecoder.decode(SavedStatus.self, from: data),
+              saved.userId == id else { return nil }
+        return saved.status
+    }
+
+    private func saveStatus() {
+        guard let userId, let status,
+              let data = try? Self.cacheEncoder.encode(SavedStatus(userId: userId, status: status)) else { return }
+        defaults.set(data, forKey: Self.statusKey)
+    }
+
+    private static let cacheEncoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }()
+
+    private static let cacheDecoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
 
     /// The server refused an optimization: free users see the paywall,
     /// Premium users a fair-use message.
@@ -762,6 +813,14 @@ final class SubscriptionStore: ObservableObject {
         var style = Date.FormatStyle.dateTime.day().month(.wide).year()
         style.timeZone = ist
         return date.formatted(style)
+    }
+
+    /// "2026-12": the IST month a guest's optimization counts in
+    private static func monthKey(_ date: Date = Date()) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = ist
+        let parts = calendar.dateComponents([.year, .month], from: date)
+        return "\(parts.year ?? 0)-\(parts.month ?? 0)"
     }
 
     /// Usage resets at midnight IST, so dates are shown in IST

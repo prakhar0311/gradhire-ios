@@ -405,7 +405,7 @@ struct AccountPlanSection: View {
 // MARK: - Optimize: Limit Card
 
 /// Shown instead of a result when the plan's limit is reached (free users,
-/// Premium fair use, or a guest's one optimization this session).
+/// Premium fair use, or a guest's one optimization this month).
 struct OptimizeLimitCard: View {
 
     let icon: String
